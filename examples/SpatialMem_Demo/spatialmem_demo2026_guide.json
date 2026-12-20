@@ -1,0 +1,18 @@
+{
+  "paper_key": "spatialmem_demo2026",
+  "title": "SpatialMem: Lightweight Semantic Spatial Memory for Open-Vocabulary Embodied Navigation",
+  "venue": "Paper Companion Open Demo · 2026",
+  "one_liner": "用带置信度门控的物体级稀疏三维场景图替代稠密特征栅格，在显存下降 68% 的同时显著提升多步空间导航成功率。",
+  "pain_point": "传统 SLAM 几何地图缺乏开放词汇语义理解，而现有稠密二维视觉-语言特征栅格显存开销大，且会压扁三维上下层空间关系。",
+  "architecture": "① 输入带位姿的 RGB-D 关键帧并提取实例掩码；\n② 冻结 VLM 编码物体级语义向量并做置信度加权融合；\n③ 构建稀疏场景图 G=(V,E)，结合余弦相似度与空间先验完成跨模态检索。",
+  "experiments_hardware": "仿真：Habitat 室内基准 1 步成功率 67.2%、3 步成功率 41.8%，单场景仅占 42 MB 显存（较稠密栅格减少 68%）；\n真机：轮式机器人 + RGB-D 相机 + 激光惯性里程计验证。",
+  "limitations_ideas": "① 假设静态场景，对动态行人/移动障碍物鲁棒性有限；\n② 仍依赖建图阶段位姿精度，严重里程计漂移会影响节点关联，可结合在线动态追踪与闭环不确定性探索改进。",
+  "advisor_pitch": "这篇示例论文通过物体级稀疏场景图替代稠密特征栅格，兼顾了开放词汇语义检索与轻量化部署，但在动态环境和里程计漂移场景仍有明显优化空间。",
+  "key_terms": [
+    "Open-Vocabulary Navigation",
+    "Sparse Scene Graph",
+    "VLM",
+    "RGB-D",
+    "Confidence Gating"
+  ]
+}

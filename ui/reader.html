@@ -1,0 +1,3524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234285f4'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' fill='white'%3EP%3C/text%3E%3C/svg%3E" />
+<title>论文伴读台</title>
+<style>
+  :root {
+    --bg: var(--color-background-primary, #111318);
+    --panel: var(--color-background-secondary, #191d26);
+    --panel2: var(--color-background-tertiary, #222735);
+    --fg: var(--color-text-primary, #eef2f8);
+    --muted: var(--color-text-secondary, #98a3b8);
+    --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+    --accent: #4285f4;
+    --accent-soft: rgba(66, 133, 244, 0.16);
+    --green: #34a853;
+    --yellow: #fbbc05;
+    --coral: #ef6c57;
+    --font: var(--font-sans, "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+  }
+
+  /* ---- Top Toolbar ---- */
+  .topbar {
+    flex: none;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+    font-size: 12.5px;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+  }
+  .brand-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--green));
+  }
+  select.doc-select {
+    flex: 1;
+    min-width: 120px;
+    max-width: 100%;
+    background: var(--panel2);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-size: 12px;
+    font-family: var(--font);
+    outline: none;
+    cursor: pointer;
+  }
+  select.doc-select:focus { border-color: var(--accent); }
+
+  button {
+    background: var(--panel2);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-family: var(--font);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s, transform 0.12s;
+  }
+  button:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: rgba(66, 133, 244, 0.14);
+  }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary:hover:not(:disabled) { opacity: 0.92; background: var(--accent); }
+  button.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  button.icon-btn { padding: 4px 7px; }
+  .seg-group {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-group button {
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    padding: 3px 7px;
+  }
+  .seg-group button.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .pager {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .pager input[type="text"] {
+    width: 38px;
+    flex: none;
+    text-align: center;
+    background: var(--panel2);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 4px;
+    font-size: 11.5px;
+  }
+  .pager span { white-space: nowrap; }
+  .spacer { flex: 1; }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+  }
+
+  /* ---- Main Workspace (PDF Pane + Collapsible Drawer) ---- */
+  .main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+  }
+  .viewer-pane {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .viewer-wrap {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding: 12px 12px 72px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    scroll-behavior: auto;
+  }
+
+  /* ---- Bilingual Side-by-Side Split View ---- */
+  .bilingual-wrap {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+    position: relative;
+  }
+  .bi-col {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .bi-divider {
+    width: 1px;
+    flex: none;
+    background: var(--border);
+  }
+  .bi-col-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .bi-lang-tag {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .bi-lang-tag.en {
+    background: rgba(66, 133, 244, 0.18);
+    color: #7ab0ff;
+    border: 1px solid rgba(66, 133, 244, 0.35);
+  }
+  .bi-lang-tag.zh {
+    background: rgba(52, 168, 83, 0.18);
+    color: #6ee79a;
+    border: 1px solid rgba(52, 168, 83, 0.35);
+  }
+  .bi-col-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .bi-col-pager {
+    flex: none;
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .bi-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px 8px 72px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .bi-match-flash {
+    position: absolute;
+    pointer-events: none;
+    z-index: 5;
+    border: 2px solid var(--green);
+    background: rgba(52, 168, 83, 0.18);
+    border-radius: 4px;
+    animation: biPulse 1.6s ease-out forwards;
+  }
+  @keyframes biPulse {
+    0% { opacity: 1; }
+    70% { opacity: 0.85; }
+    100% { opacity: 0; }
+  }
+  .dock-bi-match {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: var(--panel2);
+    border: 1px dashed rgba(52, 168, 83, 0.5);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .dock-bi-match.show { display: flex; }
+  .dock-bi-match-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bi-sync-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--fg);
+    cursor: pointer;
+    user-select: none;
+  }
+  .pages-host {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+  .page-unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .page-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+  }
+  .page-stage {
+    position: relative;
+    background: #ffffff;
+    border-radius: 6px;
+    box-shadow: 0 5px 22px rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(128, 128, 128, 0.16);
+    overflow: hidden;
+    user-select: none;
+    flex: none;
+  }
+  .page-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #6b7280;
+    font-size: 12px;
+    background: linear-gradient(180deg, #fafafa, #f3f4f6);
+  }
+  .page-stage img.page-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Transparent selectable text overlay */
+  .text-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    cursor: text;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .text-layer.disabled {
+    pointer-events: none;
+    user-select: none;
+  }
+  .text-line {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    overflow: visible;
+    line-height: 1;
+    transform-origin: 0 0;
+  }
+  .text-line::selection {
+    background: rgba(66, 133, 244, 0.32);
+    color: transparent;
+  }
+
+  /* Existing native PDF annotation hotspots */
+  .annot-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .annot-pin {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 3px;
+    transition: outline 0.12s, background 0.12s;
+  }
+  .annot-pin.flash {
+    outline: 2px solid var(--accent);
+    background: rgba(66, 133, 244, 0.16);
+  }
+  .annot-dot {
+    position: absolute;
+    right: -6px;
+    top: -5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.12s;
+  }
+  .annot-dot:hover { transform: scale(1.25); }
+
+  /* Crop overlay (box drag for formulas/figures) */
+  .crop-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    cursor: crosshair;
+    display: none;
+  }
+  .crop-layer.active { display: block; }
+  .crop-box {
+    position: absolute;
+    border: 2px dashed var(--accent);
+    background: rgba(66, 133, 244, 0.15);
+    pointer-events: none;
+    display: none;
+  }
+
+  /* ---- Bottom Floating Corner Prev / Next Navigation Buttons ---- */
+  .corner-nav {
+    position: absolute;
+    bottom: 14px;
+    z-index: 20;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--panel);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(8px);
+    opacity: 0.92;
+  }
+  .corner-nav:hover:not(:disabled) {
+    opacity: 1;
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+  .corner-nav.left { left: 16px; }
+  .corner-nav.right { right: 20px; }
+  .corner-nav.hidden-by-dock { display: none; }
+
+  /* Inline annotation tooltip when clicking existing highlight */
+  .annot-popover {
+    position: fixed;
+    z-index: 45;
+    max-width: 310px;
+    background: var(--panel);
+    color: var(--fg);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 9px 11px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    display: none;
+    font-size: 12px;
+  }
+  .annot-popover.show { display: block; }
+  .annot-popover-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .annot-popover-quote {
+    font-size: 11px;
+    color: var(--muted);
+    border-left: 2px solid var(--border);
+    padding-left: 6px;
+    margin-bottom: 6px;
+    max-height: 44px;
+    overflow: hidden;
+  }
+
+  /* ---- Side Drawer (Guide & Page Annotations) ---- */
+  .drawer {
+    width: 280px;
+    max-width: 46%;
+    min-width: 230px;
+    flex: none;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .drawer.hidden { display: none; }
+  .drawer-head {
+    flex: none;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .drawer-title { font-weight: 700; font-size: 12.5px; }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  /* Guide Cards */
+  .g-hero {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: grid;
+    gap: 5px;
+  }
+  .g-title { font-weight: 700; font-size: 12.5px; line-height: 1.35; }
+  .g-venue { font-size: 11px; color: var(--muted); }
+  .g-oneliner {
+    background: var(--accent-soft);
+    border-left: 3px solid var(--accent);
+    padding: 6px 8px;
+    border-radius: 5px;
+    font-size: 11.8px;
+    line-height: 1.45;
+  }
+  .g-section {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    display: grid;
+    gap: 4px;
+  }
+  .g-sec-head {
+    font-weight: 700;
+    font-size: 11.8px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .g-sec-head.warn { color: var(--coral); }
+  .g-sec-head.ok { color: var(--green); }
+  .g-sec-text {
+    font-size: 11.8px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: var(--fg);
+  }
+  .term-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .term-chip {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .term-chip:hover { border-color: var(--accent); color: var(--fg); }
+
+  /* Annotation List */
+  .annot-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: grid;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .annot-card:hover { border-color: var(--accent); }
+  .annot-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.8px;
+    color: var(--muted);
+  }
+  .color-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px;
+  }
+  .annot-excerpt {
+    font-size: 11px;
+    color: var(--muted);
+    border-left: 2px solid var(--border);
+    padding-left: 6px;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .annot-note-txt { font-size: 11.8px; line-height: 1.45; }
+
+  /* Library Manager Drawer */
+  .lib-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .lib-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .lib-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .lib-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.14s, background 0.14s, opacity 0.14s;
+  }
+  .lib-card:hover { border-color: rgba(66, 133, 244, 0.55); }
+  .lib-card.current {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .lib-card.dragging { opacity: 0.45; }
+  .lib-card.drag-over-top { box-shadow: 0 -2px 0 0 var(--accent); }
+  .lib-card.drag-over-bottom { box-shadow: 0 2px 0 0 var(--accent); }
+  .lib-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .lib-drag-handle {
+    flex: none;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.3;
+    padding: 0 2px;
+    cursor: grab;
+    user-select: none;
+  }
+  .lib-drag-handle.disabled { opacity: 0.35; cursor: default; }
+  .lib-title-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .lib-title {
+    font-size: 11.8px;
+    font-weight: 600;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .lib-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 3px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .lib-pill {
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .lib-pill.progress {
+    border-color: rgba(52, 168, 83, 0.45);
+    color: var(--green);
+  }
+  .lib-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .lib-actions button {
+    padding: 2px 6px;
+    font-size: 10.8px;
+    border-radius: 6px;
+  }
+  button.danger-btn {
+    color: var(--coral);
+    border-color: rgba(239, 108, 87, 0.38);
+  }
+  button.danger-btn:hover:not(:disabled) {
+    background: rgba(239, 108, 87, 0.16);
+    border-color: var(--coral);
+  }
+  button.danger-solid {
+    background: var(--coral);
+    border-color: var(--coral);
+    color: #fff;
+    font-weight: 600;
+  }
+  button.danger-solid:hover:not(:disabled) {
+    background: var(--coral);
+    opacity: 0.9;
+  }
+  .lib-confirm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 5px;
+    border-top: 1px dashed rgba(239, 108, 87, 0.45);
+    font-size: 11px;
+    color: var(--coral);
+  }
+  .mini-form {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px;
+    display: grid;
+    gap: 6px;
+  }
+  textarea, input[type="text"] {
+    width: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-family: var(--font);
+    font-size: 11.8px;
+    resize: vertical;
+    outline: none;
+  }
+  textarea:focus, input[type="text"]:focus { border-color: var(--accent); }
+
+  /* ---- Bottom Floating Selection Action Dock ---- */
+  .action-dock {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 35;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 9px 11px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .action-dock.show { display: flex; }
+  .dock-preview {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .dock-thumb {
+    width: 68px;
+    height: 46px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    flex: none;
+  }
+  .dock-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .dock-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .hl-editor {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .hl-editor.show { display: flex; }
+  .color-picks { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch {
+    width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+
+  /* Empty / Status Toast */
+  .empty-box {
+    padding: 18px 12px;
+    text-align: center;
+    color: var(--muted);
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+  }
+  .toast {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    background: #1f2937;
+    color: #fff;
+    border: 1px solid var(--accent);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 560px) {
+    .drawer {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 84%;
+      max-width: 310px;
+      z-index: 30;
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+    }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="bar-row">
+      <span class="brand"><span class="brand-dot"></span>论文伴读台</span>
+      <span id="surfaceBadge" style="font-size:10.5px;padding:2px 6px;border-radius:999px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);white-space:nowrap">连接中</span>
+      <select id="docSelect" class="doc-select" title="切换本地文献库 PDF"></select>
+      <button id="importBtn" title="直接导入新的本地 PDF 到文献库的「导入文献」目录">📥 导入PDF</button>
+      <input id="importFileInput" type="file" accept=".pdf,application/pdf" style="display:none" />
+      <button id="siblingBtn" style="display:none" title="在中英文/批注版本之间快速切换">🌐 切版本</button>
+      <button id="bilingualBtn" style="display:none" title="开启或关闭中英文对照阅读（左右分栏、同步批注与双语解析）">📑 中英对照</button>
+      <button id="refreshBtn" class="icon-btn" title="重新扫描文献库并刷新">↻</button>
+    </div>
+    <div class="bar-row">
+      <div class="seg-group" role="group" aria-label="交互模式">
+        <button id="modeSelectBtn" class="active" title="拖选 PDF 中的任意文字进行解析或高亮">🖱️ 划选文字</button>
+        <button id="modeCropBtn" title="拖框截取公式或架构图发给 AI 讲解">✂️ 框选公式/图</button>
+      </div>
+      <div class="seg-group" role="group" aria-label="阅读布局">
+        <button id="layoutScrollBtn" class="active" title="连续滚动查看整篇 PDF（支持按需懒加载）">📜 连续</button>
+        <button id="layoutSingleBtn" title="单页聚焦模式">📄 单页</button>
+      </div>
+      <button id="wheelFlipBtn" style="display:none" title="开启后在单页模式滚到底部/顶部继续滚动会自动翻页（默认关闭防误触）">🎡 滚轮翻页：关</button>
+      <button id="biSyncScrollBtn" style="display:none" class="active" title="中英对照模式下滚动一侧时自动联动另一侧">🔗 联动滚动：开</button>
+      <div class="pager">
+        <button id="prevBtn" class="icon-btn" title="上一页">◀</button>
+        <input id="pageInput" type="text" value="1" aria-label="当前页码" />
+        <span id="pageTotal">/ 1</span>
+        <button id="nextBtn" class="icon-btn" title="下一页">▶</button>
+      </div>
+      <button id="zoomOutBtn" class="icon-btn" title="缩小">−</button>
+      <span id="zoomLabel" style="font-size:11px;color:var(--muted);min-width:34px;text-align:center">100%</span>
+      <button id="zoomInBtn" class="icon-btn" title="放大">+</button>
+      <span class="spacer"></span>
+      <button id="libraryTabBtn" title="管理文献顺序、查看阅读进度或删除文献">📚 文献 <span id="libraryCountBadge">0</span></button>
+      <button id="guideTabBtn" title="展开或收起四重点导读卡片">📖 导读</button>
+      <button id="annotsTabBtn" title="查看当前页原生 PDF 批注与笔记">📝 批注 <span id="annotCountBadge">0</span></button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="viewer-pane">
+      <div class="viewer-wrap" id="viewerWrap">
+        <div id="loadingBanner" class="empty-box">正在连接论文伴读台服务...</div>
+        <div id="pagesHost" class="pages-host"></div>
+      </div>
+
+      <!-- Bilingual Side-by-Side Split Viewer -->
+      <div id="bilingualWrap" class="bilingual-wrap" style="display:none">
+        <div class="bi-col" data-side="en">
+          <div class="bi-col-head">
+            <span class="bi-lang-tag en">EN</span>
+            <span id="biEnTitle" class="bi-col-title">英文原文</span>
+            <span id="biEnPager" class="bi-col-pager">P1 / 1</span>
+          </div>
+          <div id="biEnScroll" class="bi-scroll">
+            <div id="biEnPagesHost" class="pages-host"></div>
+          </div>
+        </div>
+        <div class="bi-divider"></div>
+        <div class="bi-col" data-side="zh">
+          <div class="bi-col-head">
+            <span class="bi-lang-tag zh">中</span>
+            <span id="biZhTitle" class="bi-col-title">中文译文</span>
+            <span id="biZhPager" class="bi-col-pager">P1 / 1</span>
+          </div>
+          <div id="biZhScroll" class="bi-scroll">
+            <div id="biZhPagesHost" class="pages-host"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-left & Bottom-right Floating Page Turn Buttons -->
+      <button id="bottomPrevBtn" class="corner-nav left" title="上一页（也可按键盘 ← 或滚轮上翻）">◀ 上一页</button>
+      <button id="bottomNextBtn" class="corner-nav right" title="下一页（也可按键盘 → 或滚轮下翻）">下一页 ▶</button>
+
+      <!-- Floating Action Bar for selected text or cropped formula/figure -->
+      <div id="actionDock" class="action-dock">
+        <div class="dock-preview">
+          <img id="dockThumb" class="dock-thumb" style="display:none" alt="Crop Preview" />
+          <div id="dockText" class="dock-text"></div>
+        </div>
+        <div id="dockBiMatch" class="dock-bi-match">
+          <span id="dockBiMatchText" class="dock-bi-match-text">🔗 正在自动匹配对应中/英文段落...</span>
+          <button id="dockBiJumpBtn" style="padding:2px 6px;font-size:10.5px;display:none">定位对照</button>
+        </div>
+        <div class="dock-actions">
+          <button id="dockExplainBtn" class="primary">✨ 立即解析</button>
+          <button id="dockContextBtn">📎 附到输入框</button>
+          <button id="dockHighlightBtn">🖍️ 写入高亮批注</button>
+          <button id="dockCopyBtn">📋 复制</button>
+          <span class="spacer"></span>
+          <button id="dockClearBtn">✕</button>
+        </div>
+        <div id="hlEditor" class="hl-editor">
+          <div class="bar-row">
+            <span style="font-size:11px;color:var(--muted)">高亮色：</span>
+            <div class="color-picks" id="colorPicks">
+              <span class="swatch active" data-color="yellow" style="background:#ffe85c" title="黄色：核心思路"></span>
+              <span class="swatch" data-color="blue" style="background:#8ed8ff" title="蓝色：公式/硬件/指标"></span>
+              <span class="swatch" data-color="coral" style="background:#ffb0a0" title="珊瑚红：局限/质疑/改进点"></span>
+              <span class="swatch" data-color="green" style="background:#95ebb0" title="绿色：实验收获"></span>
+            </div>
+            <label id="biSyncHlWrap" class="bi-sync-label" style="display:none;margin-left:6px" title="同时在对应的英文/中文 PDF 段落上写入相同高亮与批注">
+              <input type="checkbox" id="biSyncHlCheck" checked />
+              <span>同步双语批注</span>
+            </label>
+            <span class="spacer"></span>
+            <button id="hlCancelBtn">取消</button>
+            <button id="hlSaveBtn" class="primary">保存到 PDF</button>
+          </div>
+          <textarea id="hlNoteInput" rows="2" placeholder="输入你的中文理解或疑问（可选，会作为原生 PDF 批注写入）..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <aside id="drawer" class="drawer hidden">
+      <div class="drawer-head">
+        <span id="drawerTitle" class="drawer-title">📖 导读笔记</span>
+        <button id="drawerCloseBtn" class="icon-btn" title="收起侧栏">✕</button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+  </div>
+</div>
+
+<div id="annotPopover" class="annot-popover">
+  <div class="annot-popover-head">
+    <span id="popMeta">批注</span>
+    <button id="popCloseBtn" class="icon-btn" style="padding:1px 5px">✕</button>
+  </div>
+  <div id="popQuote" class="annot-popover-quote" style="display:none"></div>
+  <div id="popContent" style="white-space:pre-wrap;line-height:1.45"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  let nextId = 1;
+  const pending = new Map();
+  let hostCapabilities = {};
+  let hasMessageCap = false;
+  let hasContextCap = false;
+  let libraryItems = [];
+  let currentDoc = null;
+  let currentDocMeta = null; // { page_count, pages: [{ page_num, aspect_ratio }] }
+  let pageCache = new Map(); // pageNum -> rendered page payload
+  let loadingPages = new Set();
+  let currentGuide = null;
+  let currentPageNum = 1;
+  let zoomPct = 100;
+  let mode = "select"; // "select" | "crop"
+  let layoutMode = "scroll"; // "scroll" | "single"
+  let wheelAutoFlip = false; // default OFF in single-page mode to avoid accidental flips
+  let activeDrawer = "guide"; // "none" | "guide" | "annots" | "library"
+  let selectedColor = "yellow";
+  let currentSelection = null; // { kind: "text"|"crop", pageNum, text, normRects, cropPath, previewUri }
+  let pageObserver = null;
+  let wheelCooldownUntil = 0;
+  let dragState = null;
+  let hasCustomOrder = false;
+  let docPositions = {}; // doc_id -> { page_num, page_offset_ratio, scroll_ratio, layout_mode, zoom_pct, updated_at }
+  let lastOpenedState = null;
+  let librarySearchQuery = "";
+  let pendingDeleteDocId = null;
+  let dragDocId = null;
+  let isRestoringPosition = false;
+  let restoreGen = 0;
+  let saveStateTimer = null;
+  let hasAppliedOpenPayload = false;
+  let bilingualMode = false;
+  let biSyncScroll = true;
+  let biActiveSide = "en"; // "en" | "zh"
+  let biMatchGen = 0;
+  let biMatchPromise = null;
+  let biSyncLockUntil = 0;
+  const biState = {
+    en: { doc: null, meta: null, pageCache: new Map(), loadingPages: new Set(), pageNum: 1, observer: null },
+    zh: { doc: null, meta: null, pageCache: new Map(), loadingPages: new Set(), pageNum: 1, observer: null },
+    syncMap: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg, ms = 2400) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), ms);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  function applyHostContext(ctx) {
+    if (ctx && ctx.styles && ctx.styles.variables) {
+      for (const [k, v] of Object.entries(ctx.styles.variables)) {
+        document.documentElement.style.setProperty(k, String(v));
+      }
+    }
+  }
+
+  let trustedHostOrigin = null;
+
+  function postToParent(payload) {
+    const targetOrigin = (trustedHostOrigin && trustedHostOrigin !== "null") ? trustedHostOrigin : "*";
+    window.parent.postMessage(payload, targetOrigin);
+  }
+
+  function sendReq(method, params) {
+    if (window.__PAPER_MOCK_BRIDGE__) {
+      return window.__PAPER_MOCK_BRIDGE__(method, params || {});
+    }
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      postToParent({ jsonrpc: "2.0", id, method, params: params || {} });
+      setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          reject(new Error("RPC timeout: " + method));
+        }
+      }, 25000);
+    });
+  }
+
+  async function callServerTool(name, args) {
+    const res = await sendReq("tools/call", { name, arguments: args || {} });
+    if (res && res.isError) {
+      const msg = (res.content && res.content[0] && res.content[0].text) || "工具调用失败";
+      throw new Error(msg);
+    }
+    return (res && res.structuredContent) || null;
+  }
+
+  function updateSurfaceBadge() {
+    const b = $("surfaceBadge");
+    if (!b) return;
+    if (hasMessageCap) {
+      b.textContent = "● 已连当前对话";
+      b.style.color = "var(--green)";
+      b.title = "点击「立即解析」或「附到输入框」会直接发送到左侧对话";
+    } else {
+      b.textContent = "全屏浏览（未绑对话）";
+      b.style.color = "#d97706";
+      b.title = "左侧全局视图不绑定具体对话；请在任意对话右上角“+”打开论文伴读台以启用直连 AI 解析";
+    }
+  }
+
+  async function sendChatMessage(text) {
+    if (!hasMessageCap) {
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+      showToast("当前是左侧全局全屏视图（未绑定对话），已复制解析指令！请在任意对话右侧“+”打开论文伴读台体验直连解析", 4500);
+      return;
+    }
+    try {
+      const res = await sendReq("ui/message", {
+        role: "user",
+        content: [{ type: "text", text }],
+      });
+      if (res && res.isError) {
+        throw new Error("宿主拒绝了消息发送");
+      }
+      clearSelection();
+      showToast("已发送到左侧对话，正在为你解析...", 2600);
+    } catch (err) {
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+      showToast("直连发送受限（已复制到剪贴板）：" + err.message, 3800);
+    }
+  }
+
+  async function attachModelContext(label, text) {
+    if (!hasContextCap) {
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+      showToast("当前为全局全屏视图，未绑定输入框；已复制选中片段到剪贴板，请在对话右侧栏打开伴读台", 4000);
+      return;
+    }
+    try {
+      const res = await sendReq("ui/update-model-context", {
+        content: [
+          {
+            type: "text",
+            text,
+            _meta: { "com.google.antigravity/ui": { label } },
+          },
+        ],
+      });
+      if (res && res.isError) {
+        throw new Error("宿主拒绝挂载上下文");
+      }
+      showToast("已挂载到左侧输入框胶囊：" + label, 2800);
+    } catch (_) {
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+      showToast("挂载受限，已复制片段到剪贴板", 3000);
+    }
+  }
+
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== window.parent) return;
+    if (ev.origin && ev.origin !== "null") {
+      if (trustedHostOrigin === null) trustedHostOrigin = ev.origin;
+      else if (ev.origin !== trustedHostOrigin) return;
+    }
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") return;
+    if (msg.id != null && !msg.method) {
+      const p = pending.get(msg.id);
+      if (p) {
+        pending.delete(msg.id);
+        if (msg.error) p.reject(new Error(msg.error.message || "RPC error"));
+        else p.resolve(msg.result);
+      }
+      return;
+    }
+    if (msg.method === "ping" && msg.id != null) {
+      postToParent({ jsonrpc: "2.0", id: msg.id, result: {} });
+      return;
+    }
+    if (msg.method === "ui/notifications/host-context-changed") {
+      applyHostContext(msg.params);
+      return;
+    }
+    if (msg.method === "ui/notifications/tool-result" && msg.params && msg.params.structuredContent) {
+      applyOpenPayload(msg.params.structuredContent);
+    }
+  });
+
+  function populateSelect() {
+    const sel = $("docSelect");
+    const badge = $("libraryCountBadge");
+    if (badge) badge.textContent = String(libraryItems.length);
+    sel.innerHTML = "";
+    if (!libraryItems.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "当前文献库中暂无 PDF";
+      sel.appendChild(opt);
+      updateSiblingBtn();
+      return;
+    }
+    if (hasCustomOrder) {
+      // Flat list preserves the exact user-defined order across folders
+      for (const it of libraryItems) {
+        const opt = document.createElement("option");
+        opt.value = it.doc_id;
+        opt.textContent = `${it.has_guide ? "★ " : ""}${it.name} [${it.group} · ${it.variant_label}]`;
+        sel.appendChild(opt);
+      }
+    } else {
+      const groups = new Map();
+      for (const item of libraryItems) {
+        const g = item.group || "文献库";
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(item);
+      }
+      for (const [gName, list] of groups.entries()) {
+        const og = document.createElement("optgroup");
+        og.label = gName;
+        for (const it of list) {
+          const opt = document.createElement("option");
+          opt.value = it.doc_id;
+          opt.textContent = `${it.has_guide ? "★ " : ""}${it.name} [${it.variant_label}]`;
+          og.appendChild(opt);
+        }
+        sel.appendChild(og);
+      }
+    }
+    if (currentDoc) sel.value = currentDoc.doc_id;
+    updateSiblingBtn();
+  }
+
+  function computeCurrentPosition() {
+    const wrap = $("viewerWrap");
+    const maxScroll = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
+    const scrollRatio = maxScroll > 0 ? Math.max(0, Math.min(1, wrap.scrollTop / maxScroll)) : 0;
+    let pageOffsetRatio = 0;
+    if (layoutMode === "scroll") {
+      const unit = $("pagesHost").querySelector(`.page-unit[data-page-num="${currentPageNum}"]`);
+      if (unit && unit.offsetHeight > 0) {
+        pageOffsetRatio = Math.max(0, Math.min(1, (wrap.scrollTop - unit.offsetTop) / unit.offsetHeight));
+      }
+    } else {
+      pageOffsetRatio = scrollRatio;
+    }
+    return {
+      page_num: bilingualMode ? biState[biActiveSide].pageNum : currentPageNum,
+      page_offset_ratio: Number(pageOffsetRatio.toFixed(5)),
+      scroll_ratio: Number(scrollRatio.toFixed(5)),
+      layout_mode: layoutMode,
+      zoom_pct: zoomPct,
+      drawer_tab: activeDrawer,
+      bilingual_mode: bilingualMode,
+    };
+  }
+
+  async function persistReadingStateNow() {
+    if (!currentDoc || isRestoringPosition) return;
+    const docId = currentDoc.doc_id;
+    const pos = computeCurrentPosition();
+    const localEntry = {
+      doc_id: docId,
+      ...pos,
+      updated_at: Math.floor(Date.now() / 1000),
+    };
+    docPositions[docId] = localEntry;
+    lastOpenedState = localEntry;
+    try {
+      await callServerTool("paper_app_save_state", { doc_id: docId, ...pos });
+    } catch (_) {
+      // Ignore transient errors if iframe is closing
+    }
+  }
+
+  function scheduleSaveState(immediate = false) {
+    if (!currentDoc || isRestoringPosition) return;
+    const docId = currentDoc.doc_id;
+    const pos = computeCurrentPosition();
+    docPositions[docId] = {
+      doc_id: docId,
+      ...pos,
+      updated_at: Math.floor(Date.now() / 1000),
+    };
+    lastOpenedState = docPositions[docId];
+    clearTimeout(saveStateTimer);
+    if (immediate) {
+      saveStateTimer = null;
+      persistReadingStateNow();
+      return;
+    }
+    saveStateTimer = setTimeout(() => {
+      saveStateTimer = null;
+      persistReadingStateNow();
+    }, 350);
+  }
+
+  function updateSiblingBtn() {
+    const btn = $("siblingBtn");
+    const biBtn = $("bilingualBtn");
+    const syncBtn = $("biSyncScrollBtn");
+    const hasPair = Boolean(currentDoc && currentDoc.bilingual_pair);
+    if (biBtn) {
+      if (hasPair) {
+        biBtn.style.display = "inline-flex";
+        biBtn.classList.toggle("active", bilingualMode);
+        biBtn.textContent = bilingualMode ? "📑 退出对照" : "📑 中英对照";
+        biBtn.title = bilingualMode
+          ? "退出中英对照模式，返回单文档阅读"
+          : `开启中英对照：${currentDoc.bilingual_pair.en_name} ⇄ ${currentDoc.bilingual_pair.zh_name}`;
+      } else {
+        biBtn.style.display = "none";
+        biBtn.classList.remove("active");
+      }
+    }
+    if (syncBtn) {
+      syncBtn.style.display = bilingualMode ? "inline-flex" : "none";
+      syncBtn.classList.toggle("active", biSyncScroll);
+      syncBtn.textContent = biSyncScroll ? "🔗 联动滚动：开" : "🔗 联动滚动：关";
+    }
+    if (!currentDoc || !currentDoc.siblings || !currentDoc.siblings.length) {
+      btn.style.display = "none";
+      return;
+    }
+    const isZh = currentDoc.variant.startsWith("zh");
+    const target =
+      currentDoc.siblings.find((s) => (isZh ? s.variant === "en_annotated" : s.variant === "zh_annotated")) ||
+      currentDoc.siblings.find((s) => (isZh ? !s.variant.startsWith("zh") : s.variant.startsWith("zh"))) ||
+      currentDoc.siblings[0];
+    btn.dataset.targetDocId = target.doc_id;
+    btn.textContent = `🌐 切${target.variant_label}`;
+    btn.title = `切换到：${target.name}`;
+    btn.style.display = bilingualMode ? "none" : "inline-flex";
+  }
+
+  function getTotalPages() {
+    if (bilingualMode) {
+      const m = biState[biActiveSide].meta;
+      return (m && m.page_count) || 1;
+    }
+    return (currentDocMeta && currentDocMeta.page_count) || 1;
+  }
+
+  function updatePagerControls() {
+    const total = getTotalPages();
+    const activePage = bilingualMode ? biState[biActiveSide].pageNum : currentPageNum;
+    $("pageInput").value = String(activePage);
+    $("pageTotal").textContent = `/ ${total}`;
+    const atFirst = activePage <= 1;
+    const atLast = activePage >= total;
+    $("prevBtn").disabled = atFirst;
+    $("nextBtn").disabled = atLast;
+    $("bottomPrevBtn").disabled = atFirst;
+    $("bottomNextBtn").disabled = atLast;
+    if (bilingualMode) {
+      const enTotal = (biState.en.meta && biState.en.meta.page_count) || 1;
+      const zhTotal = (biState.zh.meta && biState.zh.meta.page_count) || 1;
+      $("biEnPager").textContent = `P${biState.en.pageNum} / ${enTotal}`;
+      $("biZhPager").textContent = `P${biState.zh.pageNum} / ${zhTotal}`;
+      const enData = biState.en.pageCache.get(biState.en.pageNum);
+      const zhData = biState.zh.pageCache.get(biState.zh.pageNum);
+      const cnt =
+        ((enData && enData.annotations && enData.annotations.length) || 0) +
+        ((zhData && zhData.annotations && zhData.annotations.length) || 0);
+      $("annotCountBadge").textContent = String(cnt);
+    } else {
+      const curData = pageCache.get(currentPageNum);
+      $("annotCountBadge").textContent = String((curData && curData.annotations && curData.annotations.length) || 0);
+    }
+  }
+
+  function calcStageSize(aspectRatio) {
+    const wrap = $("viewerWrap");
+    const availW = Math.max(260, wrap.clientWidth - 28);
+    const baseW = Math.min(availW, 760);
+    const w = Math.round((baseW * zoomPct) / 100);
+    const h = Math.round(w * (aspectRatio || 1.414));
+    return { w, h };
+  }
+
+  function createPageUnit(meta) {
+    const unit = document.createElement("div");
+    unit.className = "page-unit";
+    unit.dataset.pageNum = String(meta.page_num);
+
+    if (layoutMode === "scroll") {
+      const lbl = document.createElement("div");
+      lbl.className = "page-label";
+      lbl.textContent = `第 ${meta.page_num} / ${getTotalPages()} 页`;
+      unit.appendChild(lbl);
+    }
+
+    const stage = document.createElement("div");
+    stage.className = "page-stage";
+    stage.dataset.pageNum = String(meta.page_num);
+    const { w, h } = calcStageSize(meta.aspect_ratio);
+    stage.style.width = w + "px";
+    stage.style.height = h + "px";
+
+    const placeholder = document.createElement("div");
+    placeholder.className = "page-placeholder";
+    placeholder.textContent = `正在加载第 ${meta.page_num} 页...`;
+
+    const img = document.createElement("img");
+    img.className = "page-img";
+    img.alt = `Page ${meta.page_num}`;
+    img.style.display = "none";
+
+    const textLayer = document.createElement("div");
+    textLayer.className = "text-layer" + (mode !== "select" ? " disabled" : "");
+    textLayer.dataset.pageNum = String(meta.page_num);
+    textLayer.addEventListener("mouseup", () => onTextLayerMouseUp(stage, meta.page_num));
+
+    const annotLayer = document.createElement("div");
+    annotLayer.className = "annot-layer";
+
+    const cropLayer = document.createElement("div");
+    cropLayer.className = "crop-layer" + (mode === "crop" ? " active" : "");
+    cropLayer.dataset.pageNum = String(meta.page_num);
+    const cropBox = document.createElement("div");
+    cropBox.className = "crop-box";
+    cropLayer.appendChild(cropBox);
+    cropLayer.addEventListener("mousedown", (ev) => onCropMouseDown(ev, cropLayer, cropBox, meta.page_num));
+
+    stage.appendChild(placeholder);
+    stage.appendChild(img);
+    stage.appendChild(textLayer);
+    stage.appendChild(annotLayer);
+    stage.appendChild(cropLayer);
+    unit.appendChild(stage);
+    return unit;
+  }
+
+  function paintPageUnit(unit, data) {
+    if (!unit || !data) return;
+    const stage = unit.querySelector(".page-stage");
+    const placeholder = unit.querySelector(".page-placeholder");
+    const img = unit.querySelector(".page-img");
+    const textLayer = unit.querySelector(".text-layer");
+    const annotLayer = unit.querySelector(".annot-layer");
+    const { w, h } = calcStageSize(data.aspect_ratio);
+    stage.style.width = w + "px";
+    stage.style.height = h + "px";
+
+    img.src = data.image_data_uri;
+    img.style.display = "block";
+    placeholder.style.display = "none";
+
+    // Selectable text layer with pdf.js-style horizontal scaleX calibration
+    textLayer.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    const pendingScale = [];
+    for (const ln of data.lines || []) {
+      const [x0, y0, x1, y1] = ln.r;
+      const boxH = Math.max(8, (y1 - y0) * h);
+      const boxW = Math.max(4, (x1 - x0) * w);
+      const span = document.createElement("span");
+      span.className = "text-line";
+      span.textContent = ln.t;
+      span.style.left = (x0 * 100).toFixed(4) + "%";
+      span.style.top = (y0 * 100).toFixed(4) + "%";
+      span.style.height = boxH.toFixed(2) + "px";
+      span.style.fontSize = Math.max(6.5, boxH * 0.80).toFixed(2) + "px";
+      span.style.lineHeight = boxH.toFixed(2) + "px";
+      frag.appendChild(span);
+      pendingScale.push([span, boxW]);
+    }
+    textLayer.appendChild(frag);
+    // Measure actual rendered DOM glyph width and stretch/compress horizontally to exact PDF line bbox
+    for (const [span, boxW] of pendingScale) {
+      const natW = span.getBoundingClientRect().width;
+      if (natW > 1 && boxW > 1) {
+        const sx = Math.max(0.55, Math.min(2.2, boxW / natW));
+        span.style.transform = `scaleX(${sx.toFixed(5)})`;
+      }
+    }
+
+    // Native PDF annotation clickable dots
+    annotLayer.innerHTML = "";
+    for (const a of data.annotations || []) {
+      const [x0, y0, x1, y1] = a.rect;
+      if (!a.content && !a.excerpt) continue;
+      const el = document.createElement("div");
+      el.className = "annot-pin";
+      el.dataset.xref = String(a.xref);
+      el.style.left = (x0 * 100).toFixed(3) + "%";
+      el.style.top = (y0 * 100).toFixed(3) + "%";
+      el.style.width = Math.max(1.8, (x1 - x0) * 100).toFixed(3) + "%";
+      el.style.height = Math.max(1.4, (y1 - y0) * 100).toFixed(3) + "%";
+      const dot = document.createElement("span");
+      dot.className = "annot-dot";
+      dot.style.background = a.color || "#fbbc05";
+      dot.title = a.content || a.excerpt;
+      dot.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        showAnnotPopover(a, ev.clientX, ev.clientY);
+      });
+      el.appendChild(dot);
+      annotLayer.appendChild(el);
+    }
+
+    if (data.page_num === currentPageNum) {
+      updatePagerControls();
+      if (activeDrawer === "annots") renderDrawer();
+    }
+  }
+
+  async function ensurePageLoaded(pageNum, forceReload = false) {
+    if (!currentDoc || !currentDocMeta) return null;
+    const total = currentDocMeta.page_count;
+    if (pageNum < 1 || pageNum > total) return null;
+    const docIdAtStart = currentDoc.doc_id;
+    const unit = $("pagesHost").querySelector(`.page-unit[data-page-num="${pageNum}"]`);
+
+    if (!forceReload && pageCache.has(pageNum)) {
+      const cached = pageCache.get(pageNum);
+      if (unit) paintPageUnit(unit, cached);
+      return cached;
+    }
+    if (loadingPages.has(pageNum)) return null;
+    loadingPages.add(pageNum);
+    try {
+      const data = await callServerTool("paper_app_render_page", {
+        doc_id: docIdAtStart,
+        page_num: pageNum,
+        dpi: 140,
+      });
+      if (!currentDoc || currentDoc.doc_id !== docIdAtStart) return null;
+      pageCache.set(pageNum, data);
+      const freshUnit = $("pagesHost").querySelector(`.page-unit[data-page-num="${pageNum}"]`);
+      if (freshUnit) paintPageUnit(freshUnit, data);
+      return data;
+    } catch (err) {
+      if (unit) {
+        const ph = unit.querySelector(".page-placeholder");
+        if (ph) ph.textContent = `第 ${pageNum} 页加载失败：${err.message}`;
+      }
+      return null;
+    } finally {
+      loadingPages.delete(pageNum);
+    }
+  }
+
+  function rebuildPagesDom(targetPage = 1, targetOffsetRatio = 0) {
+    if (pageObserver) {
+      pageObserver.disconnect();
+      pageObserver = null;
+    }
+    const host = $("pagesHost");
+    host.innerHTML = "";
+    if (!currentDocMeta || !currentDocMeta.pages.length) return;
+
+    const total = currentDocMeta.page_count;
+    currentPageNum = Math.max(1, Math.min(total, targetPage));
+    const clampedOffset = Math.max(0, Math.min(1, Number(targetOffsetRatio) || 0));
+    const myGen = ++restoreGen;
+    isRestoringPosition = true;
+    const finishRestore = () => {
+      setTimeout(() => {
+        if (restoreGen === myGen) isRestoringPosition = false;
+      }, 220);
+    };
+
+    const wrap = $("viewerWrap");
+    if (layoutMode === "single") {
+      const meta = currentDocMeta.pages[currentPageNum - 1];
+      const unit = createPageUnit(meta);
+      host.appendChild(unit);
+      updatePagerControls();
+      const applySingleScroll = () => {
+        const maxS = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
+        wrap.scrollTop = Math.round(clampedOffset * maxS);
+      };
+      applySingleScroll();
+      requestAnimationFrame(() => {
+        applySingleScroll();
+        finishRestore();
+      });
+      ensurePageLoaded(currentPageNum).then(() => {
+        // Gently prefetch next page for instant single-page flip
+        if (currentPageNum < total && !pageCache.has(currentPageNum + 1)) {
+          ensurePageLoaded(currentPageNum + 1);
+        }
+      });
+      return;
+    }
+
+    // Continuous scroll mode: create all exact-aspect placeholders, lazy-load via IntersectionObserver
+    const frag = document.createDocumentFragment();
+    for (const meta of currentDocMeta.pages) {
+      frag.appendChild(createPageUnit(meta));
+    }
+    host.appendChild(frag);
+    updatePagerControls();
+
+    pageObserver = new IntersectionObserver(
+      (entries) => {
+        for (const ent of entries) {
+          if (ent.isIntersecting) {
+            const pno = Number(ent.target.dataset.pageNum);
+            ensurePageLoaded(pno);
+            if (pno + 1 <= total) ensurePageLoaded(pno + 1);
+          }
+        }
+      },
+      { root: wrap, rootMargin: "320px 0px 320px 0px", threshold: 0.01 }
+    );
+    host.querySelectorAll(".page-unit").forEach((u) => pageObserver.observe(u));
+
+    // Jump precisely to target page + intra-page offset
+    const targetUnit = host.querySelector(`.page-unit[data-page-num="${currentPageNum}"]`);
+    const applyScrollTarget = () => {
+      if (targetUnit && (currentPageNum > 1 || clampedOffset > 0)) {
+        const desiredTop = targetUnit.offsetTop + clampedOffset * targetUnit.offsetHeight;
+        wrap.scrollTop = Math.max(0, Math.round(desiredTop));
+      } else {
+        wrap.scrollTop = 0;
+      }
+    };
+    applyScrollTarget();
+    requestAnimationFrame(() => {
+      applyScrollTarget();
+      finishRestore();
+    });
+    ensurePageLoaded(currentPageNum);
+    if (currentPageNum < total) ensurePageLoaded(currentPageNum + 1);
+  }
+
+  function applyZoom() {
+    $("zoomLabel").textContent = zoomPct + "%";
+    if (bilingualMode) {
+      applyBiZoom();
+      return;
+    }
+    if (!currentDocMeta) return;
+    $("pagesHost").querySelectorAll(".page-unit").forEach((unit) => {
+      const pno = Number(unit.dataset.pageNum);
+      const cached = pageCache.get(pno);
+      if (cached) {
+        paintPageUnit(unit, cached);
+      } else {
+        const meta = currentDocMeta.pages[pno - 1];
+        if (meta) {
+          const stage = unit.querySelector(".page-stage");
+          const { w, h } = calcStageSize(meta.aspect_ratio);
+          stage.style.width = w + "px";
+          stage.style.height = h + "px";
+        }
+      }
+    });
+  }
+
+  function goToPage(pageNum, smooth = true) {
+    if (bilingualMode) {
+      const side = biActiveSide;
+      const meta = biState[side].meta;
+      if (!meta) return;
+      const next = Math.max(1, Math.min(meta.page_count, Number(pageNum) || 1));
+      clearSelection();
+      hideAnnotPopover();
+      jumpBiSideToPage(side, next, null, smooth);
+      if (biSyncScroll && biState.syncMap) {
+        const other = side === "en" ? "zh" : "en";
+        const mapped = side === "en" ? biState.syncMap.en_to_zh[String(next)] : biState.syncMap.zh_to_en[String(next)];
+        if (mapped) {
+          biSyncLockUntil = Date.now() + 450;
+          jumpBiSideToPage(other, mapped, null, smooth);
+        }
+      }
+      scheduleSaveState();
+      return;
+    }
+    if (!currentDocMeta) return;
+    const total = currentDocMeta.page_count;
+    const next = Math.max(1, Math.min(total, Number(pageNum) || 1));
+    clearSelection();
+    hideAnnotPopover();
+    if (layoutMode === "single") {
+      if (next === currentPageNum && pageCache.has(next)) return;
+      rebuildPagesDom(next, 0);
+      setTimeout(() => scheduleSaveState(true), 240);
+      return;
+    }
+    currentPageNum = next;
+    updatePagerControls();
+    const unit = $("pagesHost").querySelector(`.page-unit[data-page-num="${next}"]`);
+    if (unit) {
+      unit.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    }
+    ensurePageLoaded(next);
+    if (activeDrawer === "annots") renderDrawer();
+    scheduleSaveState();
+  }
+
+  // ---- Bilingual Side-by-Side Engine ----
+  function biScrollEl(side) { return side === "en" ? $("biEnScroll") : $("biZhScroll"); }
+  function biHostEl(side) { return side === "en" ? $("biEnPagesHost") : $("biZhPagesHost"); }
+
+  function calcBiStageSize(aspectRatio, side) {
+    const sc = biScrollEl(side);
+    const availW = Math.max(180, (sc ? sc.clientWidth : 340) - 20);
+    const baseW = Math.min(availW, 640);
+    const w = Math.round((baseW * zoomPct) / 100);
+    const h = Math.round(w * (aspectRatio || 1.414));
+    return { w, h };
+  }
+
+  function createBiPageUnit(meta, side) {
+    const unit = document.createElement("div");
+    unit.className = "page-unit";
+    unit.dataset.pageNum = String(meta.page_num);
+    unit.dataset.side = side;
+
+    const total = (biState[side].meta && biState[side].meta.page_count) || 1;
+    const lbl = document.createElement("div");
+    lbl.className = "page-label";
+    lbl.textContent = `${side === "en" ? "EN" : "中"} · 第 ${meta.page_num} / ${total} 页`;
+    unit.appendChild(lbl);
+
+    const stage = document.createElement("div");
+    stage.className = "page-stage";
+    stage.dataset.pageNum = String(meta.page_num);
+    stage.dataset.side = side;
+    const { w, h } = calcBiStageSize(meta.aspect_ratio, side);
+    stage.style.width = w + "px";
+    stage.style.height = h + "px";
+
+    const placeholder = document.createElement("div");
+    placeholder.className = "page-placeholder";
+    placeholder.textContent = `正在加载第 ${meta.page_num} 页...`;
+
+    const img = document.createElement("img");
+    img.className = "page-img";
+    img.alt = `${side.toUpperCase()} Page ${meta.page_num}`;
+    img.style.display = "none";
+
+    const textLayer = document.createElement("div");
+    textLayer.className = "text-layer" + (mode !== "select" ? " disabled" : "");
+    textLayer.dataset.pageNum = String(meta.page_num);
+    textLayer.dataset.side = side;
+    textLayer.addEventListener("mouseup", () => onTextLayerMouseUp(stage, meta.page_num, side));
+
+    const annotLayer = document.createElement("div");
+    annotLayer.className = "annot-layer";
+
+    const cropLayer = document.createElement("div");
+    cropLayer.className = "crop-layer" + (mode === "crop" ? " active" : "");
+    cropLayer.dataset.pageNum = String(meta.page_num);
+    cropLayer.dataset.side = side;
+    const cropBox = document.createElement("div");
+    cropBox.className = "crop-box";
+    cropLayer.appendChild(cropBox);
+    cropLayer.addEventListener("mousedown", (ev) => onCropMouseDown(ev, cropLayer, cropBox, meta.page_num, side));
+
+    stage.appendChild(placeholder);
+    stage.appendChild(img);
+    stage.appendChild(textLayer);
+    stage.appendChild(annotLayer);
+    stage.appendChild(cropLayer);
+    unit.appendChild(stage);
+    return unit;
+  }
+
+  function paintBiPageUnit(unit, data, side) {
+    if (!unit || !data) return;
+    const stage = unit.querySelector(".page-stage");
+    const placeholder = unit.querySelector(".page-placeholder");
+    const img = unit.querySelector(".page-img");
+    const textLayer = unit.querySelector(".text-layer");
+    const annotLayer = unit.querySelector(".annot-layer");
+    const { w, h } = calcBiStageSize(data.aspect_ratio, side);
+    stage.style.width = w + "px";
+    stage.style.height = h + "px";
+
+    img.src = data.image_data_uri;
+    img.style.display = "block";
+    placeholder.style.display = "none";
+
+    textLayer.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    const pendingScale = [];
+    for (const ln of data.lines || []) {
+      const [x0, y0, x1, y1] = ln.r;
+      const boxH = Math.max(7, (y1 - y0) * h);
+      const boxW = Math.max(4, (x1 - x0) * w);
+      const span = document.createElement("span");
+      span.className = "text-line";
+      span.textContent = ln.t;
+      span.style.left = (x0 * 100).toFixed(4) + "%";
+      span.style.top = (y0 * 100).toFixed(4) + "%";
+      span.style.height = boxH.toFixed(2) + "px";
+      span.style.fontSize = Math.max(6, boxH * 0.80).toFixed(2) + "px";
+      span.style.lineHeight = boxH.toFixed(2) + "px";
+      frag.appendChild(span);
+      pendingScale.push([span, boxW]);
+    }
+    textLayer.appendChild(frag);
+    for (const [span, boxW] of pendingScale) {
+      const natW = span.getBoundingClientRect().width;
+      if (natW > 1 && boxW > 1) {
+        const sx = Math.max(0.55, Math.min(2.2, boxW / natW));
+        span.style.transform = `scaleX(${sx.toFixed(5)})`;
+      }
+    }
+
+    annotLayer.innerHTML = "";
+    for (const a of data.annotations || []) {
+      const [x0, y0, x1, y1] = a.rect;
+      if (!a.content && !a.excerpt) continue;
+      const el = document.createElement("div");
+      el.className = "annot-pin";
+      el.dataset.xref = String(a.xref);
+      el.style.left = (x0 * 100).toFixed(3) + "%";
+      el.style.top = (y0 * 100).toFixed(3) + "%";
+      el.style.width = Math.max(1.8, (x1 - x0) * 100).toFixed(3) + "%";
+      el.style.height = Math.max(1.4, (y1 - y0) * 100).toFixed(3) + "%";
+      const dot = document.createElement("span");
+      dot.className = "annot-dot";
+      dot.style.background = a.color || "#fbbc05";
+      dot.title = a.content || a.excerpt;
+      dot.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        showAnnotPopover(a, ev.clientX, ev.clientY);
+      });
+      el.appendChild(dot);
+      annotLayer.appendChild(el);
+    }
+
+    if (data.page_num === biState[side].pageNum) {
+      updatePagerControls();
+      if (activeDrawer === "annots") renderDrawer();
+    }
+  }
+
+  async function ensureBiPageLoaded(side, pageNum, forceReload = false) {
+    const st = biState[side];
+    if (!bilingualMode || !st.doc || !st.meta) return null;
+    const total = st.meta.page_count;
+    if (pageNum < 1 || pageNum > total) return null;
+    const docIdAtStart = st.doc.doc_id;
+    const host = biHostEl(side);
+    const unit = host.querySelector(`.page-unit[data-page-num="${pageNum}"]`);
+    if (!forceReload && st.pageCache.has(pageNum)) {
+      const cached = st.pageCache.get(pageNum);
+      if (unit) paintBiPageUnit(unit, cached, side);
+      return cached;
+    }
+    if (st.loadingPages.has(pageNum)) return null;
+    st.loadingPages.add(pageNum);
+    try {
+      const data = await callServerTool("paper_app_render_page", {
+        doc_id: docIdAtStart,
+        page_num: pageNum,
+        dpi: 135,
+      });
+      if (!bilingualMode || !st.doc || st.doc.doc_id !== docIdAtStart) return null;
+      st.pageCache.set(pageNum, data);
+      const freshUnit = host.querySelector(`.page-unit[data-page-num="${pageNum}"]`);
+      if (freshUnit) paintBiPageUnit(freshUnit, data, side);
+      return data;
+    } catch (err) {
+      if (unit) {
+        const ph = unit.querySelector(".page-placeholder");
+        if (ph) ph.textContent = `第 ${pageNum} 页加载失败：${err.message}`;
+      }
+      return null;
+    } finally {
+      st.loadingPages.delete(pageNum);
+    }
+  }
+
+  function rebuildBiSideDom(side, targetPage = 1) {
+    const st = biState[side];
+    if (st.observer) {
+      st.observer.disconnect();
+      st.observer = null;
+    }
+    const host = biHostEl(side);
+    const sc = biScrollEl(side);
+    host.innerHTML = "";
+    if (!st.meta || !st.meta.pages.length) return;
+    const total = st.meta.page_count;
+    st.pageNum = Math.max(1, Math.min(total, targetPage));
+
+    const frag = document.createDocumentFragment();
+    for (const meta of st.meta.pages) {
+      frag.appendChild(createBiPageUnit(meta, side));
+    }
+    host.appendChild(frag);
+
+    st.observer = new IntersectionObserver(
+      (entries) => {
+        for (const ent of entries) {
+          if (ent.isIntersecting) {
+            const pno = Number(ent.target.dataset.pageNum);
+            ensureBiPageLoaded(side, pno);
+            if (pno + 1 <= total) ensureBiPageLoaded(side, pno + 1);
+          }
+        }
+      },
+      { root: sc, rootMargin: "260px 0px 260px 0px", threshold: 0.01 }
+    );
+    host.querySelectorAll(".page-unit").forEach((u) => st.observer.observe(u));
+
+    const targetUnit = host.querySelector(`.page-unit[data-page-num="${st.pageNum}"]`);
+    if (targetUnit && st.pageNum > 1) {
+      sc.scrollTop = Math.max(0, targetUnit.offsetTop - 4);
+    } else {
+      sc.scrollTop = 0;
+    }
+    ensureBiPageLoaded(side, st.pageNum);
+    if (st.pageNum < total) ensureBiPageLoaded(side, st.pageNum + 1);
+  }
+
+  function applyBiZoom() {
+    for (const side of ["en", "zh"]) {
+      const st = biState[side];
+      if (!st.meta) continue;
+      biHostEl(side).querySelectorAll(".page-unit").forEach((unit) => {
+        const pno = Number(unit.dataset.pageNum);
+        const cached = st.pageCache.get(pno);
+        if (cached) {
+          paintBiPageUnit(unit, cached, side);
+        } else {
+          const meta = st.meta.pages[pno - 1];
+          if (meta) {
+            const stage = unit.querySelector(".page-stage");
+            const { w, h } = calcBiStageSize(meta.aspect_ratio, side);
+            stage.style.width = w + "px";
+            stage.style.height = h + "px";
+          }
+        }
+      });
+    }
+  }
+
+  function flashBiMatchBox(side, pageNum, bbox) {
+    if (!bbox || bbox.length !== 4) return;
+    const unit = biHostEl(side).querySelector(`.page-unit[data-page-num="${pageNum}"]`);
+    const stage = unit && unit.querySelector(".page-stage");
+    if (!stage) return;
+    stage.querySelectorAll(".bi-match-flash").forEach((el) => el.remove());
+    const box = document.createElement("div");
+    box.className = "bi-match-flash";
+    box.style.left = (bbox[0] * 100).toFixed(3) + "%";
+    box.style.top = (bbox[1] * 100).toFixed(3) + "%";
+    box.style.width = Math.max(4, (bbox[2] - bbox[0]) * 100).toFixed(3) + "%";
+    box.style.height = Math.max(2, (bbox[3] - bbox[1]) * 100).toFixed(3) + "%";
+    stage.appendChild(box);
+    setTimeout(() => box.remove(), 1700);
+  }
+
+  function jumpBiSideToPage(side, pageNum, bbox = null, smooth = true) {
+    const st = biState[side];
+    if (!st.meta) return;
+    const next = Math.max(1, Math.min(st.meta.page_count, Number(pageNum) || 1));
+    st.pageNum = next;
+    updatePagerControls();
+    const sc = biScrollEl(side);
+    const unit = biHostEl(side).querySelector(`.page-unit[data-page-num="${next}"]`);
+    if (unit) {
+      if (bbox && bbox.length === 4) {
+        const stage = unit.querySelector(".page-stage");
+        const stageTop = unit.offsetTop + (stage ? stage.offsetTop : 0);
+        const stageH = stage ? stage.offsetHeight : unit.offsetHeight;
+        const targetTop = Math.max(0, stageTop + bbox[1] * stageH - sc.clientHeight * 0.25);
+        sc.scrollTo({ top: targetTop, behavior: smooth ? "smooth" : "auto" });
+      } else {
+        unit.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      }
+    }
+    ensureBiPageLoaded(side, next).then(() => {
+      if (bbox) flashBiMatchBox(side, next, bbox);
+    });
+    if (activeDrawer === "annots") renderDrawer();
+  }
+
+  function setupBiScrollListener(side) {
+    const sc = biScrollEl(side);
+    let timer = null;
+    sc.addEventListener("scroll", () => {
+      if (!bilingualMode || !biState[side].meta) return;
+      const isProgrammatic = Date.now() < biSyncLockUntil;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!bilingualMode) return;
+        const rect = sc.getBoundingClientRect();
+        const midY = rect.top + rect.height * 0.35;
+        let bestPage = biState[side].pageNum;
+        let bestDist = Infinity;
+        let bestUnit = null;
+        biHostEl(side).querySelectorAll(".page-unit").forEach((u) => {
+          const r = u.getBoundingClientRect();
+          const center = (r.top + r.bottom) / 2;
+          const d = Math.abs(center - midY);
+          if (d < bestDist) {
+            bestDist = d;
+            bestPage = Number(u.dataset.pageNum);
+            bestUnit = u;
+          }
+        });
+        if (!isProgrammatic) {
+          biActiveSide = side;
+        }
+        if (bestPage !== biState[side].pageNum) {
+          biState[side].pageNum = bestPage;
+          updatePagerControls();
+          if (activeDrawer === "annots") renderDrawer();
+        }
+        if (!isProgrammatic && biSyncScroll && biState.syncMap && bestUnit) {
+          const other = side === "en" ? "zh" : "en";
+          const mappedPage =
+            side === "en"
+              ? biState.syncMap.en_to_zh[String(bestPage)]
+              : biState.syncMap.zh_to_en[String(bestPage)];
+          if (mappedPage) {
+            const intraRatio = Math.max(0, Math.min(1, (sc.scrollTop - bestUnit.offsetTop) / Math.max(1, bestUnit.offsetHeight)));
+            const otherSc = biScrollEl(other);
+            const otherUnit = biHostEl(other).querySelector(`.page-unit[data-page-num="${mappedPage}"]`);
+            if (otherUnit) {
+              biSyncLockUntil = Date.now() + 260;
+              const desiredTop = Math.max(0, otherUnit.offsetTop + intraRatio * otherUnit.offsetHeight);
+              otherSc.scrollTop = Math.round(desiredTop);
+              biState[other].pageNum = mappedPage;
+              ensureBiPageLoaded(other, mappedPage);
+              updatePagerControls();
+            }
+          }
+        }
+        if (!isProgrammatic) scheduleSaveState();
+      }, 75);
+    });
+  }
+  setupBiScrollListener("en");
+  setupBiScrollListener("zh");
+
+  async function enterBilingualMode(opts = {}) {
+    if (!currentDoc || !currentDoc.bilingual_pair) {
+      showToast("当前文献暂未检测到配对的中英文版本", 2600);
+      return;
+    }
+    const pair = currentDoc.bilingual_pair;
+    const startFromZh = currentDoc.variant.startsWith("zh");
+    const anchorPage = opts.pageNum || currentPageNum || 1;
+    clearSelection();
+    hideAnnotPopover();
+    $("loadingBanner").style.display = "grid";
+    $("loadingBanner").textContent = "正在准备中英文对照视图...";
+    try {
+      const res = await callServerTool("paper_app_bilingual_meta", {
+        en_doc_id: pair.en_doc_id,
+        zh_doc_id: pair.zh_doc_id,
+      });
+      bilingualMode = true;
+      biActiveSide = startFromZh ? "zh" : "en";
+      biState.en.doc = res.en_doc;
+      biState.en.meta = res.en_meta;
+      biState.en.pageCache.clear();
+      biState.en.loadingPages.clear();
+      biState.zh.doc = res.zh_doc;
+      biState.zh.meta = res.zh_meta;
+      biState.zh.pageCache.clear();
+      biState.zh.loadingPages.clear();
+      biState.syncMap = res.sync_map || null;
+
+      $("biEnTitle").textContent = res.en_doc.name;
+      $("biZhTitle").textContent = res.zh_doc.name;
+      $("viewerWrap").style.display = "none";
+      $("bilingualWrap").style.display = "flex";
+      $("loadingBanner").style.display = "none";
+
+      let enPage = 1;
+      let zhPage = 1;
+      if (startFromZh) {
+        zhPage = Math.max(1, Math.min(res.zh_meta.page_count, anchorPage));
+        enPage = (biState.syncMap && biState.syncMap.zh_to_en[String(zhPage)]) || Math.min(res.en_meta.page_count, zhPage);
+      } else {
+        enPage = Math.max(1, Math.min(res.en_meta.page_count, anchorPage));
+        zhPage = (biState.syncMap && biState.syncMap.en_to_zh[String(enPage)]) || Math.min(res.zh_meta.page_count, enPage);
+      }
+
+      updateSiblingBtn();
+      updateWheelFlipBtn();
+      biSyncLockUntil = Date.now() + 450;
+      rebuildBiSideDom("en", enPage);
+      rebuildBiSideDom("zh", zhPage);
+      updatePagerControls();
+      renderDrawer();
+      if (!opts.skipSave) scheduleSaveState(true);
+      if (!opts.silent) {
+        showToast("已开启中英对照模式（划选或批注任一侧将自动同步另一侧）", 2600);
+      }
+    } catch (err) {
+      bilingualMode = false;
+      $("viewerWrap").style.display = "flex";
+      $("bilingualWrap").style.display = "none";
+      $("loadingBanner").style.display = "none";
+      showToast("开启中英对照失败：" + err.message, 3200);
+    }
+  }
+
+  function exitBilingualMode(opts = {}) {
+    if (!bilingualMode) return;
+    const activeSt = biState[biActiveSide];
+    const targetPage = activeSt ? activeSt.pageNum : currentPageNum;
+    for (const side of ["en", "zh"]) {
+      if (biState[side].observer) {
+        biState[side].observer.disconnect();
+        biState[side].observer = null;
+      }
+      biHostEl(side).innerHTML = "";
+    }
+    bilingualMode = false;
+    $("bilingualWrap").style.display = "none";
+    $("viewerWrap").style.display = "flex";
+    clearSelection();
+    hideAnnotPopover();
+    updateSiblingBtn();
+    updateWheelFlipBtn();
+    if (!opts.skipReload && currentDoc) {
+      const wantDoc =
+        (biState[biActiveSide].doc && libraryItems.find((x) => x.doc_id === biState[biActiveSide].doc.doc_id)) ||
+        currentDoc;
+      openDocument(wantDoc.doc_id, targetPage, { skipSave: Boolean(opts.skipSave) });
+    }
+  }
+
+  // Track active visible page & persist reading position while scrolling
+  let scrollSyncTimer = null;
+  $("viewerWrap").addEventListener("scroll", () => {
+    if (!currentDocMeta || isRestoringPosition) return;
+    if (layoutMode !== "scroll") {
+      scheduleSaveState();
+      return;
+    }
+    clearTimeout(scrollSyncTimer);
+    scrollSyncTimer = setTimeout(() => {
+      if (isRestoringPosition) return;
+      const wrap = $("viewerWrap");
+      const wrapRect = wrap.getBoundingClientRect();
+      const midY = wrapRect.top + wrapRect.height * 0.35;
+      let bestPage = currentPageNum;
+      let bestDist = Infinity;
+      $("pagesHost").querySelectorAll(".page-unit").forEach((u) => {
+        const r = u.getBoundingClientRect();
+        const center = (r.top + r.bottom) / 2;
+        const d = Math.abs(center - midY);
+        if (d < bestDist) {
+          bestDist = d;
+          bestPage = Number(u.dataset.pageNum);
+        }
+      });
+      if (bestPage !== currentPageNum) {
+        currentPageNum = bestPage;
+        updatePagerControls();
+        if (activeDrawer === "annots") renderDrawer();
+      }
+      scheduleSaveState();
+    }, 80);
+  });
+
+  // Wheel-at-edge auto page turn in single-page mode (only when explicitly enabled)
+  $("viewerWrap").addEventListener("wheel", (ev) => {
+    if (layoutMode !== "single" || !wheelAutoFlip || !currentDocMeta) return;
+    const now = Date.now();
+    if (now < wheelCooldownUntil) return;
+    const wrap = $("viewerWrap");
+    const atBottom = wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4;
+    const atTop = wrap.scrollTop <= 2;
+    if (ev.deltaY > 28 && atBottom && currentPageNum < currentDocMeta.page_count) {
+      wheelCooldownUntil = now + 420;
+      goToPage(currentPageNum + 1);
+      showToast(`已翻至第 ${currentPageNum} 页`, 1000);
+    } else if (ev.deltaY < -28 && atTop && currentPageNum > 1) {
+      wheelCooldownUntil = now + 420;
+      goToPage(currentPageNum - 1);
+      showToast(`已翻至第 ${currentPageNum} 页`, 1000);
+    }
+  }, { passive: true });
+
+  async function openDocument(docId, startPage = null, opts = {}) {
+    const targetDoc = libraryItems.find((x) => x.doc_id === docId) || libraryItems[0];
+    if (!targetDoc) {
+      currentDoc = null;
+      currentDocMeta = null;
+      currentGuide = null;
+      $("loadingBanner").style.display = "grid";
+      $("loadingBanner").textContent = "当前文献库下未发现 PDF 文件，点击顶部「导入PDF」即可添加。";
+      $("pagesHost").innerHTML = "";
+      updateSiblingBtn();
+      updateGuideBadge();
+      if (activeDrawer !== "none") renderDrawer();
+      return;
+    }
+    const docChanged = !currentDoc || currentDoc.doc_id !== targetDoc.doc_id;
+    const savedPos = docPositions[targetDoc.doc_id] || null;
+    const resolvedPage = startPage != null ? startPage : ((savedPos && savedPos.page_num) || 1);
+    const resolvedOffset =
+      opts.pageOffsetRatio != null
+        ? opts.pageOffsetRatio
+        : (startPage == null && savedPos ? Number(savedPos.page_offset_ratio || 0) : 0);
+
+    if (opts.layoutMode && (opts.layoutMode === "scroll" || opts.layoutMode === "single") && opts.layoutMode !== layoutMode) {
+      layoutMode = opts.layoutMode;
+      $("layoutScrollBtn").classList.toggle("active", layoutMode === "scroll");
+      $("layoutSingleBtn").classList.toggle("active", layoutMode === "single");
+      updateWheelFlipBtn();
+    }
+    if (opts.zoomPct && Number.isFinite(Number(opts.zoomPct))) {
+      zoomPct = Math.max(70, Math.min(200, Number(opts.zoomPct)));
+      $("zoomLabel").textContent = zoomPct + "%";
+    }
+
+    currentDoc = targetDoc;
+    $("docSelect").value = currentDoc.doc_id;
+    clearSelection();
+    hideAnnotPopover();
+
+    const wantBilingual =
+      opts.bilingualMode != null
+        ? Boolean(opts.bilingualMode && currentDoc.bilingual_pair)
+        : Boolean(bilingualMode && currentDoc.bilingual_pair);
+
+    if (bilingualMode && !wantBilingual) {
+      exitBilingualMode({ skipReload: true, skipSave: true });
+    }
+    updateSiblingBtn();
+
+    if (docChanged) {
+      pageCache.clear();
+      loadingPages.clear();
+    }
+    if (wantBilingual) {
+      if (docChanged) {
+        const gRes = await callServerTool("paper_app_get_guide", { paper_key: currentDoc.paper_key });
+        currentGuide = gRes ? gRes.guide : null;
+        updateGuideBadge();
+      }
+      await enterBilingualMode({
+        pageNum: resolvedPage,
+        skipSave: Boolean(opts.skipSave),
+        silent: Boolean(opts.showResumeToast),
+      });
+      return;
+    }
+    $("loadingBanner").style.display = "grid";
+    $("loadingBanner").textContent = `正在载入 ${currentDoc.name}...`;
+    try {
+      currentDocMeta = await callServerTool("paper_app_doc_meta", { doc_id: currentDoc.doc_id });
+      $("loadingBanner").style.display = "none";
+      rebuildPagesDom(resolvedPage, resolvedOffset);
+      if (docChanged) {
+        const gRes = await callServerTool("paper_app_get_guide", { paper_key: currentDoc.paper_key });
+        currentGuide = gRes ? gRes.guide : null;
+        updateGuideBadge();
+      }
+      renderDrawer();
+      if (opts.showResumeToast) {
+        const pctText = resolvedOffset > 0.03 ? `（约 ${Math.round(resolvedOffset * 100)}% 处）` : "";
+        showToast(`已恢复上次阅读：《${currentDoc.title}》第 ${currentPageNum} 页${pctText}`, 2600);
+      }
+      if (!opts.skipSave) {
+        setTimeout(() => scheduleSaveState(true), 260);
+      }
+    } catch (err) {
+      $("loadingBanner").style.display = "grid";
+      $("loadingBanner").textContent = "加载失败：" + err.message;
+    }
+  }
+
+  function showAnnotPopover(a, cx, cy) {
+    const pop = $("annotPopover");
+    $("popMeta").textContent = `${a.type} · ${a.author || "批注"}`;
+    if (a.excerpt) {
+      $("popQuote").style.display = "block";
+      $("popQuote").textContent = a.excerpt;
+    } else {
+      $("popQuote").style.display = "none";
+    }
+    $("popContent").textContent = a.content || "(无文字备注)";
+    pop.classList.add("show");
+    const left = Math.min(window.innerWidth - 320, Math.max(10, cx - 40));
+    const top = Math.min(window.innerHeight - 150, Math.max(10, cy + 12));
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  }
+
+  function hideAnnotPopover() {
+    $("annotPopover").classList.remove("show");
+  }
+
+  function updateGuideBadge() {
+    const btn = $("guideTabBtn");
+    btn.innerHTML = currentGuide ? '📖 导读 <span class="badge-dot"></span>' : "📖 导读";
+  }
+
+  function updateDrawerButtons() {
+    const libBtn = $("libraryTabBtn");
+    if (libBtn) libBtn.classList.toggle("active", activeDrawer === "library");
+    $("guideTabBtn").classList.toggle("active", activeDrawer === "guide");
+    $("annotsTabBtn").classList.toggle("active", activeDrawer === "annots");
+    $("drawer").classList.toggle("hidden", activeDrawer === "none");
+  }
+
+  function setDrawer(tab, opts = {}) {
+    activeDrawer = opts.force ? tab : (activeDrawer === tab ? "none" : tab);
+    updateDrawerButtons();
+    renderDrawer();
+    setTimeout(applyZoom, 30);
+    if (!opts.skipSave) scheduleSaveState();
+  }
+
+  async function saveLibraryOrder(nextIds, toastMsg) {
+    try {
+      const res = await callServerTool("paper_app_reorder_library", { doc_ids: nextIds });
+      if (res && Array.isArray(res.items)) {
+        libraryItems = res.items;
+        hasCustomOrder = Boolean(res.has_custom_order);
+        if (res.doc_positions) docPositions = res.doc_positions;
+        if (res.last_opened !== undefined) lastOpenedState = res.last_opened;
+        if (currentDoc) {
+          currentDoc = libraryItems.find((x) => x.doc_id === currentDoc.doc_id) || currentDoc;
+        }
+        populateSelect();
+        if (activeDrawer === "library") renderDrawer();
+        if (toastMsg) showToast(toastMsg, 1800);
+      }
+    } catch (err) {
+      showToast("调整顺序失败：" + err.message, 3000);
+    }
+  }
+
+  async function moveLibraryDoc(docId, targetIndex) {
+    const curIds = libraryItems.map((x) => x.doc_id);
+    const fromIdx = curIds.indexOf(docId);
+    if (fromIdx < 0) return;
+    const clampedTarget = Math.max(0, Math.min(curIds.length - 1, targetIndex));
+    if (fromIdx === clampedTarget) return;
+    curIds.splice(fromIdx, 1);
+    curIds.splice(clampedTarget, 0, docId);
+    await saveLibraryOrder(curIds, "已更新文献顺序");
+  }
+
+  async function deleteLibraryDoc(docId) {
+    try {
+      const wasCurrent = Boolean(currentDoc && currentDoc.doc_id === docId);
+      const oldIdx = libraryItems.findIndex((x) => x.doc_id === docId);
+      const res = await callServerTool("paper_app_delete_doc", { doc_id: docId });
+      pendingDeleteDocId = null;
+      if (res && Array.isArray(res.items)) {
+        libraryItems = res.items;
+        hasCustomOrder = Boolean(res.has_custom_order);
+        docPositions = res.doc_positions || {};
+        lastOpenedState = res.last_opened || null;
+        populateSelect();
+        showToast(`已移除《${res.name || "文献"}》（备份于 data/trash/）`, 2800);
+        if (wasCurrent) {
+          currentDoc = null;
+          if (libraryItems.length) {
+            const nextDoc = libraryItems[Math.min(Math.max(0, oldIdx), libraryItems.length - 1)];
+            await openDocument(nextDoc.doc_id, null);
+          } else {
+            await openDocument("", 1);
+          }
+        } else if (activeDrawer === "library") {
+          renderDrawer();
+        }
+      }
+    } catch (err) {
+      showToast("删除失败：" + err.message, 3200);
+    }
+  }
+
+  function renderLibraryDrawer(body) {
+    $("drawerTitle").textContent = `📚 文献管理 (${libraryItems.length})`;
+    const q = librarySearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? libraryItems.filter(
+          (it) =>
+            it.name.toLowerCase().includes(q) ||
+            (it.group || "").toLowerCase().includes(q) ||
+            (it.variant_label || "").toLowerCase().includes(q)
+        )
+      : libraryItems;
+    const canReorder = !q && libraryItems.length > 1;
+
+    let html = `
+      <div class="lib-toolbar">
+        <input id="libSearchInput" type="text" value="${esc(librarySearchQuery)}" placeholder="搜索文献名、分组或版本..." />
+        <div class="lib-toolbar-row">
+          <span>${canReorder ? "拖拽 ⋮⋮ 或点击 ↑↓ 排序" : (q ? `筛选出 ${filtered.length} 篇（清空搜索可排序）` : "共 " + libraryItems.length + " 篇文献")}</span>
+          ${hasCustomOrder ? `<button id="libResetOrderBtn" style="padding:2px 6px;font-size:10.5px" title="恢复为默认分组排序">恢复默认</button>` : ""}
+        </div>
+      </div>`;
+
+    if (!filtered.length) {
+      html += `<div class="empty-box">${libraryItems.length ? "没有匹配的文献" : "文献库为空，点击顶部「导入PDF」添加"}</div>`;
+    } else {
+      html += `<div class="lib-list">`;
+      for (let i = 0; i < filtered.length; i++) {
+        const it = filtered[i];
+        const isCurrent = Boolean(currentDoc && currentDoc.doc_id === it.doc_id);
+        const pos = docPositions[it.doc_id];
+        const isConfirming = pendingDeleteDocId === it.doc_id;
+        const posLabel = pos && pos.page_num ? `读至 P${pos.page_num}` : "";
+        html += `
+          <div class="lib-card${isCurrent ? " current" : ""}" data-doc-id="${esc(it.doc_id)}" data-index="${i}" ${canReorder ? 'draggable="true"' : ""}>
+            <div class="lib-card-top" data-open-id="${esc(it.doc_id)}">
+              <span class="lib-drag-handle${canReorder ? "" : " disabled"}" title="${canReorder ? "拖拽调整顺序" : "清空搜索后可拖拽"}">⋮⋮</span>
+              <div class="lib-title-wrap">
+                <div class="lib-title">${it.has_guide ? "★ " : ""}${esc(it.name)}</div>
+                <div class="lib-meta">
+                  <span class="lib-pill">${esc(it.group)}</span>
+                  <span class="lib-pill">${esc(it.variant_label)}</span>
+                  <span>${it.size_mb} MB</span>
+                  ${posLabel ? `<span class="lib-pill progress">${esc(posLabel)}</span>` : ""}
+                  ${isCurrent ? `<span class="lib-pill" style="border-color:var(--accent);color:var(--accent)">当前</span>` : ""}
+                </div>
+              </div>
+            </div>
+            <div class="lib-actions">
+              <button class="lib-top-btn" data-doc-id="${esc(it.doc_id)}" title="置顶" ${!canReorder || i === 0 ? "disabled" : ""}>⤒</button>
+              <button class="lib-up-btn" data-doc-id="${esc(it.doc_id)}" title="上移一位" ${!canReorder || i === 0 ? "disabled" : ""}>↑</button>
+              <button class="lib-down-btn" data-doc-id="${esc(it.doc_id)}" title="下移一位" ${!canReorder || i === filtered.length - 1 ? "disabled" : ""}>↓</button>
+              <span class="spacer"></span>
+              <button class="lib-del-btn danger-btn" data-doc-id="${esc(it.doc_id)}" title="从文献库删除该 PDF">🗑️ 删除</button>
+            </div>
+            ${isConfirming ? `
+              <div class="lib-confirm-bar">
+                <span>确认移出文献库？</span>
+                <span style="display:inline-flex;gap:4px">
+                  <button class="lib-cancel-del-btn" style="padding:2px 6px;font-size:10.5px">取消</button>
+                  <button class="lib-confirm-del-btn danger-solid" data-doc-id="${esc(it.doc_id)}" style="padding:2px 7px;font-size:10.5px">确认删除</button>
+                </span>
+              </div>` : ""}
+          </div>`;
+      }
+      html += `</div>`;
+    }
+    body.innerHTML = html;
+
+    const searchInput = $("libSearchInput");
+    if (searchInput) {
+      searchInput.oninput = () => {
+        const posStart = searchInput.selectionStart;
+        librarySearchQuery = searchInput.value;
+        renderLibraryDrawer(body);
+        const refreshed = $("libSearchInput");
+        if (refreshed) {
+          refreshed.focus();
+          try { refreshed.setSelectionRange(posStart, posStart); } catch (_) {}
+        }
+      };
+    }
+
+    const resetBtn = $("libResetOrderBtn");
+    if (resetBtn) {
+      resetBtn.onclick = () => saveLibraryOrder([], "已恢复默认排序");
+    }
+
+    body.querySelectorAll(".lib-card-top").forEach((el) => {
+      el.onclick = async () => {
+        const targetId = el.dataset.openId;
+        if (!targetId) return;
+        if (currentDoc && currentDoc.doc_id !== targetId) {
+          scheduleSaveState(true);
+        }
+        await openDocument(targetId, null);
+      };
+    });
+
+    body.querySelectorAll(".lib-top-btn").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        moveLibraryDoc(btn.dataset.docId, 0);
+      };
+    });
+    body.querySelectorAll(".lib-up-btn").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const idx = libraryItems.findIndex((x) => x.doc_id === btn.dataset.docId);
+        if (idx > 0) moveLibraryDoc(btn.dataset.docId, idx - 1);
+      };
+    });
+    body.querySelectorAll(".lib-down-btn").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const idx = libraryItems.findIndex((x) => x.doc_id === btn.dataset.docId);
+        if (idx >= 0 && idx < libraryItems.length - 1) moveLibraryDoc(btn.dataset.docId, idx + 1);
+      };
+    });
+    body.querySelectorAll(".lib-del-btn").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const did = btn.dataset.docId;
+        pendingDeleteDocId = pendingDeleteDocId === did ? null : did;
+        renderLibraryDrawer(body);
+      };
+    });
+    body.querySelectorAll(".lib-cancel-del-btn").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        pendingDeleteDocId = null;
+        renderLibraryDrawer(body);
+      };
+    });
+    body.querySelectorAll(".lib-confirm-del-btn").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        deleteLibraryDoc(btn.dataset.docId);
+      };
+    });
+
+    if (canReorder) {
+      body.querySelectorAll(".lib-card").forEach((card) => {
+        card.addEventListener("dragstart", (ev) => {
+          dragDocId = card.dataset.docId;
+          card.classList.add("dragging");
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = "move";
+            ev.dataTransfer.setData("text/plain", dragDocId);
+          }
+        });
+        card.addEventListener("dragend", () => {
+          dragDocId = null;
+          card.classList.remove("dragging");
+          body.querySelectorAll(".lib-card").forEach((c) => {
+            c.classList.remove("drag-over-top", "drag-over-bottom");
+          });
+        });
+        card.addEventListener("dragover", (ev) => {
+          if (!dragDocId || dragDocId === card.dataset.docId) return;
+          ev.preventDefault();
+          const rect = card.getBoundingClientRect();
+          const after = ev.clientY > rect.top + rect.height / 2;
+          card.classList.toggle("drag-over-top", !after);
+          card.classList.toggle("drag-over-bottom", after);
+        });
+        card.addEventListener("dragleave", () => {
+          card.classList.remove("drag-over-top", "drag-over-bottom");
+        });
+        card.addEventListener("drop", async (ev) => {
+          ev.preventDefault();
+          const targetId = card.dataset.docId;
+          const rect = card.getBoundingClientRect();
+          const after = ev.clientY > rect.top + rect.height / 2;
+          card.classList.remove("drag-over-top", "drag-over-bottom");
+          if (!dragDocId || dragDocId === targetId) return;
+          const curIds = libraryItems.map((x) => x.doc_id);
+          const fromIdx = curIds.indexOf(dragDocId);
+          let toIdx = curIds.indexOf(targetId);
+          if (fromIdx < 0 || toIdx < 0) return;
+          curIds.splice(fromIdx, 1);
+          toIdx = curIds.indexOf(targetId);
+          curIds.splice(after ? toIdx + 1 : toIdx, 0, dragDocId);
+          dragDocId = null;
+          await saveLibraryOrder(curIds, "已更新文献顺序");
+        });
+      });
+    }
+  }
+
+  function renderDrawer() {
+    if (activeDrawer === "none") return;
+    const body = $("drawerBody");
+    if (activeDrawer === "library") {
+      renderLibraryDrawer(body);
+      return;
+    }
+    if (activeDrawer === "guide") {
+      $("drawerTitle").textContent = "📖 四重点导读笔记";
+      if (!currentDoc) {
+        body.innerHTML = `<div class="empty-box">请先选择或导入一篇 PDF 论文</div>`;
+        return;
+      }
+      if (!currentGuide) {
+        body.innerHTML = `
+          <div class="empty-box">
+            <div style="font-weight:600;color:var(--fg)">《${esc(currentDoc.title)}》尚未生成导读</div>
+            <div style="font-size:11.5px">点击下方按钮，自动让左侧 Antigravity 精读全文、生成四重点导读卡片，并写回本地永久保存。</div>
+            <button id="genGuideBtn" class="primary">⚡ 一键生成四重点导读</button>
+            <button id="genAnnotPdfBtn">✍️ 一键生成中英批注版 PDF</button>
+          </div>`;
+        $("genGuideBtn").onclick = () => triggerGenerateGuide();
+        $("genAnnotPdfBtn").onclick = () => triggerGenerateAnnotatedPair();
+        return;
+      }
+      const g = currentGuide;
+      body.innerHTML = `
+        <div class="g-hero">
+          <div class="g-title">${esc(g.title)}</div>
+          ${g.venue ? `<div class="g-venue">${esc(g.venue)}</div>` : ""}
+          ${g.one_liner ? `<div class="g-oneliner">${esc(g.one_liner)}</div>` : ""}
+          ${g.key_terms && g.key_terms.length ? `<div class="term-chips">${g.key_terms.map(t => `<span class="term-chip" data-term="${esc(t)}">${esc(t)}</span>`).join("")}</div>` : ""}
+        </div>
+        <div class="g-section">
+          <div class="g-sec-head">1. 解决什么痛点</div>
+          <div class="g-sec-text">${esc(g.pain_point)}</div>
+        </div>
+        <div class="g-section">
+          <div class="g-sec-head">2. 核心架构</div>
+          <div class="g-sec-text">${esc(g.architecture)}</div>
+        </div>
+        <div class="g-section">
+          <div class="g-sec-head ok">3. 仿真与真机硬件</div>
+          <div class="g-sec-text">${esc(g.experiments_hardware)}</div>
+        </div>
+        <div class="g-section">
+          <div class="g-sec-head warn">4. 局限与课题切入点</div>
+          <div class="g-sec-text">${esc(g.limitations_ideas)}</div>
+        </div>
+        ${g.advisor_pitch ? `
+        <div class="g-section">
+          <div class="g-sec-head ok">💬 导师汇报一句话</div>
+          <div class="g-sec-text">${esc(g.advisor_pitch)}</div>
+        </div>` : ""}
+        <div class="bar-row" style="padding-top:4px">
+          <button id="regenGuideBtn" style="flex:1;justify-content:center">🔄 更新导读</button>
+          <button id="genPairBtn" style="flex:1;justify-content:center">🤖 生成双语批注</button>
+        </div>`;
+      $("regenGuideBtn").onclick = () => triggerGenerateGuide();
+      $("genPairBtn").onclick = () => triggerGenerateAnnotatedPair();
+      body.querySelectorAll(".term-chip").forEach((ch) => {
+        ch.onclick = () => {
+          const term = ch.dataset.term || "";
+          sendChatMessage(`在论文《${currentDoc.title}》的上下文里，请用大白话简要解释一下术语「${term}」的含义和作用。`);
+        };
+      });
+      return;
+    }
+
+    // Annotations tab for active page (supports both single-doc and bilingual dual-pane)
+    const activeDocForNote = bilingualMode ? (biState[biActiveSide].doc || currentDoc) : currentDoc;
+    const activePageForNote = bilingualMode ? biState[biActiveSide].pageNum : currentPageNum;
+    const annotsList = [];
+    if (bilingualMode) {
+      $("drawerTitle").textContent = `📝 双语批注 (EN P${biState.en.pageNum} · 中 P${biState.zh.pageNum})`;
+      for (const side of ["en", "zh"]) {
+        const st = biState[side];
+        const pData = st.pageCache.get(st.pageNum);
+        const canDel = Boolean(st.doc && st.doc.is_in_annotated_dir);
+        for (const a of (pData && pData.annotations) || []) {
+          annotsList.push({
+            ...a,
+            _side: side,
+            _docId: st.doc ? st.doc.doc_id : "",
+            _pageNum: st.pageNum,
+            _canDelete: canDel,
+            _badge: side === "en" ? `EN P${st.pageNum}` : `中 P${st.pageNum}`,
+          });
+        }
+      }
+    } else {
+      $("drawerTitle").textContent = `📝 第 ${currentPageNum} 页批注`;
+      const curData = pageCache.get(currentPageNum);
+      const canDelete = Boolean(currentDoc && currentDoc.is_in_annotated_dir);
+      for (const a of (curData && curData.annotations) || []) {
+        annotsList.push({
+          ...a,
+          _side: "",
+          _docId: currentDoc ? currentDoc.doc_id : "",
+          _pageNum: currentPageNum,
+          _canDelete: canDelete,
+          _badge: "",
+        });
+      }
+    }
+    let html = `
+      <div class="mini-form">
+        <div style="font-weight:600;font-size:11.5px">+ 写入第 ${activePageForNote} 页空白处笔记（原生 PDF）</div>
+        <div class="bar-row">
+          <select id="notePosSel" class="doc-select" style="flex:1;min-width:70px">
+            <option value="bottom">页脚空白处</option>
+            <option value="top">页眉空白处</option>
+          </select>
+          <select id="noteToneSel" class="doc-select" style="flex:1;min-width:70px">
+            <option value="blue">深蓝（梳理）</option>
+            <option value="red">砖红（质疑）</option>
+            <option value="green">墨绿（实验）</option>
+          </select>
+        </div>
+        <textarea id="marginNoteInput" rows="2" placeholder="写下这一页的核心想法，直接存进 PDF..."></textarea>
+        ${bilingualMode ? `
+        <label class="bi-sync-label">
+          <input type="checkbox" id="biSyncMarginCheck" checked />
+          <span>同时写入对应中/英文页（EN P${biState.en.pageNum} + 中 P${biState.zh.pageNum}）</span>
+        </label>` : ""}
+        <div class="bar-row">
+          <button id="aiMarginBtn" title="让左侧 AI 帮你提炼本页批注">🤖 AI 帮写本页批注</button>
+          <span class="spacer"></span>
+          <button id="saveMarginBtn" class="primary">写入 PDF</button>
+        </div>
+      </div>`;
+
+    if (!annotsList.length) {
+      html += `<div class="empty-box">${bilingualMode ? "当前中英文页暂无原生 PDF 批注" : `第 ${currentPageNum} 页暂无原生 PDF 批注`}<br/><span style="font-size:11px">在左侧划选文字即可添加高亮与笔记</span></div>`;
+    } else {
+      for (const a of annotsList) {
+        html += `
+          <div class="annot-card" data-xref="${a.xref}" data-side="${esc(a._side)}" data-page-num="${a._pageNum}">
+            <div class="annot-meta">
+              <span>
+                <span class="color-dot" style="background:${esc(/^#[0-9a-fA-F]{6}$/.test(String(a.color || "")) ? a.color : "#fbbc05")}"></span>
+                ${a._badge ? `<span class="lib-pill" style="margin-right:4px">${esc(a._badge)}</span>` : ""}
+                ${esc(a.type)} · ${esc(a.author || "Reader")}
+              </span>
+              ${a._canDelete ? `<button class="del-annot-btn" data-xref="${a.xref}" data-doc-id="${esc(a._docId)}" data-side="${esc(a._side)}" data-page-num="${a._pageNum}" style="padding:1px 5px;font-size:10.5px">删除</button>` : ""}
+            </div>
+            ${a.excerpt ? `<div class="annot-excerpt">${esc(a.excerpt)}</div>` : ""}
+            ${a.content ? `<div class="annot-note-txt">${esc(a.content)}</div>` : ""}
+          </div>`;
+      }
+    }
+    body.innerHTML = html;
+
+    $("saveMarginBtn").onclick = async () => {
+      const note = ($("marginNoteInput").value || "").trim();
+      if (!note) { showToast("请先输入批注内容"); return; }
+      const position = $("notePosSel").value;
+      const tone = $("noteToneSel").value;
+      try {
+        if (bilingualMode) {
+          const syncBoth = Boolean($("biSyncMarginCheck") && $("biSyncMarginCheck").checked);
+          const sides = syncBoth ? ["en", "zh"] : [biActiveSide];
+          let anyCloned = false;
+          for (const side of sides) {
+            const st = biState[side];
+            if (!st.doc) continue;
+            const res = await callServerTool("paper_app_add_margin_note", {
+              doc_id: st.doc.doc_id,
+              page_num: st.pageNum,
+              note,
+              position,
+              tone,
+            });
+            if (res.cloned_to_annotated) anyCloned = true;
+            await ensureBiPageLoaded(side, st.pageNum, true);
+          }
+          $("marginNoteInput").value = "";
+          showToast(syncBoth ? "已同步写入中英文双语页批注！" : "已写入原生 PDF 批注！");
+          if (anyCloned) await syncLibraryAfterClone();
+        } else {
+          const res = await callServerTool("paper_app_add_margin_note", {
+            doc_id: currentDoc.doc_id,
+            page_num: currentPageNum,
+            note,
+            position,
+            tone,
+          });
+          showToast(res.cloned_to_annotated ? "已安全另存至 已阅标注/ 并写入批注！" : "已写入原生 PDF 批注！");
+          if (res.cloned_to_annotated) {
+            await refreshLibraryAndReload(res.new_doc_id, currentPageNum);
+          } else {
+            await ensurePageLoaded(currentPageNum, true);
+          }
+        }
+      } catch (err) {
+        showToast("写入失败：" + err.message, 3200);
+      }
+    };
+
+    $("aiMarginBtn").onclick = () => {
+      sendChatMessage(
+        `请针对我正在阅读的论文《${activeDocForNote.name}》（路径：${activeDocForNote.path}）第 ${activePageForNote} 页，` +
+        `帮我提炼一条简洁、拟人化、符合研究生阅读习惯的页脚批注，并直接调用 paper_add_annotation(kind="margin_note") 写入本页。`
+      );
+    };
+
+    body.querySelectorAll(".annot-card").forEach((card) => {
+      card.onclick = (ev) => {
+        if (ev.target.classList.contains("del-annot-btn")) return;
+        const xref = card.dataset.xref;
+        const side = card.dataset.side;
+        const pno = Number(card.dataset.pageNum) || currentPageNum;
+        const host = side ? biHostEl(side) : $("pagesHost");
+        const unit = host.querySelector(`.page-unit[data-page-num="${pno}"]`);
+        const pin = unit && unit.querySelector(`.annot-pin[data-xref="${xref}"]`);
+        if (pin) {
+          pin.classList.add("flash");
+          pin.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => pin.classList.remove("flash"), 1400);
+        }
+      };
+    });
+
+    body.querySelectorAll(".del-annot-btn").forEach((btn) => {
+      btn.onclick = async (ev) => {
+        ev.stopPropagation();
+        const docId = btn.dataset.docId || currentDoc.doc_id;
+        const pno = Number(btn.dataset.pageNum) || currentPageNum;
+        const side = btn.dataset.side;
+        try {
+          await callServerTool("paper_app_delete_annot", {
+            doc_id: docId,
+            page_num: pno,
+            xref: Number(btn.dataset.xref),
+          });
+          showToast("已删除该批注");
+          if (side && bilingualMode) {
+            await ensureBiPageLoaded(side, pno, true);
+          } else {
+            await ensurePageLoaded(pno, true);
+          }
+        } catch (err) {
+          showToast("删除失败：" + err.message, 3000);
+        }
+      };
+    });
+  }
+
+  function triggerGenerateGuide() {
+    if (!currentDoc) return;
+    sendChatMessage(
+      `请阅读论文《${currentDoc.name}》（路径：${currentDoc.path}，paper_key="${currentDoc.paper_key}"），` +
+      `按“1.解决什么痛点 / 2.核心架构 / 3.仿真与真机硬件 / 4.明显局限与课题切入点 + 导师汇报一句话”输出四重点导读，` +
+      `并调用 paper_save_guide 将这份导读保存到论文伴读台，方便我在侧边栏直接查看。`
+    );
+  }
+
+  function triggerGenerateAnnotatedPair() {
+    if (!currentDoc) return;
+    sendChatMessage(
+      `请为论文《${currentDoc.name}》（路径：${currentDoc.path}）生成一套研究生真实阅读风格的英文批注版和中文翻译批注版 PDF，` +
+      `保存到当前文献库的「已阅标注」目录，同时用 paper_save_guide 更新它的四重点导读。`
+    );
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    $("modeSelectBtn").classList.toggle("active", mode === "select");
+    $("modeCropBtn").classList.toggle("active", mode === "crop");
+    document.querySelectorAll(".text-layer").forEach((el) => el.classList.toggle("disabled", mode !== "select"));
+    document.querySelectorAll(".crop-layer").forEach((el) => el.classList.toggle("active", mode === "crop"));
+    clearSelection();
+  }
+
+  function updateWheelFlipBtn() {
+    const btn = $("wheelFlipBtn");
+    btn.style.display = !bilingualMode && layoutMode === "single" ? "inline-flex" : "none";
+    btn.classList.toggle("active", wheelAutoFlip);
+    btn.textContent = wheelAutoFlip ? "🎡 滚轮翻页：开" : "🎡 滚轮翻页：关";
+  }
+
+  function setLayoutMode(nextLayout) {
+    if (bilingualMode) {
+      showToast("中英对照模式默认采用左右双栏连续滚动", 1800);
+      return;
+    }
+    if (layoutMode === nextLayout) return;
+    layoutMode = nextLayout;
+    $("layoutScrollBtn").classList.toggle("active", layoutMode === "scroll");
+    $("layoutSingleBtn").classList.toggle("active", layoutMode === "single");
+    updateWheelFlipBtn();
+    rebuildPagesDom(currentPageNum, 0);
+    setTimeout(() => scheduleSaveState(true), 240);
+    showToast(layoutMode === "scroll" ? "已切换为连续滚动模式" : "已切换为单页模式（滚轮翻页默认关闭）", 1800);
+  }
+
+  async function syncLibraryAfterClone() {
+    try {
+      const listRes = await callServerTool("paper_app_list", {});
+      if (listRes && Array.isArray(listRes.items)) {
+        libraryItems = listRes.items;
+        hasCustomOrder = Boolean(listRes.has_custom_order);
+        if (listRes.doc_positions) docPositions = listRes.doc_positions;
+        if (listRes.last_opened !== undefined) lastOpenedState = listRes.last_opened;
+        if (currentDoc) {
+          currentDoc =
+            libraryItems.find((x) => x.doc_id === currentDoc.doc_id) ||
+            libraryItems.find((x) => x.paper_key === currentDoc.paper_key && x.is_in_annotated_dir) ||
+            currentDoc;
+        }
+        if (bilingualMode && currentDoc && currentDoc.bilingual_pair) {
+          const enD = libraryItems.find((x) => x.doc_id === currentDoc.bilingual_pair.en_doc_id);
+          const zhD = libraryItems.find((x) => x.doc_id === currentDoc.bilingual_pair.zh_doc_id);
+          if (enD) biState.en.doc = enD;
+          if (zhD) biState.zh.doc = zhD;
+        }
+        populateSelect();
+      }
+    } catch (_) {}
+  }
+
+  function requestBilingualMatch(sel) {
+    const srcSide = sel.side;
+    const tgtSide = srcSide === "en" ? "zh" : "en";
+    const srcDoc = biState[srcSide].doc;
+    const tgtDoc = biState[tgtSide].doc;
+    const matchBar = $("dockBiMatch");
+    const matchText = $("dockBiMatchText");
+    const jumpBtn = $("dockBiJumpBtn");
+    if (!bilingualMode || !srcDoc || !tgtDoc || sel.kind !== "text") {
+      matchBar.classList.remove("show");
+      return;
+    }
+    const myGen = ++biMatchGen;
+    const tgtLabel = tgtSide === "en" ? "英文原文" : "中文译文";
+    matchBar.classList.add("show");
+    matchText.textContent = `🔗 正在自动匹配对应${tgtLabel}...`;
+    jumpBtn.style.display = "none";
+
+    biMatchPromise = callServerTool("paper_app_bilingual_match", {
+      source_doc_id: srcDoc.doc_id,
+      target_doc_id: tgtDoc.doc_id,
+      source_page_num: sel.pageNum,
+      selected_text: sel.text || "",
+      source_norm_rects: sel.normRects || [],
+    })
+      .then((res) => {
+        if (myGen !== biMatchGen || !currentSelection) return null;
+        currentSelection.biMatch = res;
+        if (res && res.matched) {
+          const pct = Math.round((res.confidence || 0.7) * 100);
+          matchText.textContent = `🔗 已匹配${tgtLabel} P${res.page_num}（${pct}%）：${res.excerpt || ""}`;
+          matchText.title = res.text || "";
+          jumpBtn.style.display = "inline-flex";
+          jumpBtn.onclick = () => jumpBiSideToPage(tgtSide, res.page_num, res.bbox, true);
+          // Gently flash the counterpart box if already on that page
+          if (biState[tgtSide].pageNum === res.page_num && res.bbox) {
+            flashBiMatchBox(tgtSide, res.page_num, res.bbox);
+          }
+        } else {
+          matchText.textContent = `🔗 未能自动定位对应${tgtLabel}段落`;
+          jumpBtn.style.display = "none";
+        }
+        return res;
+      })
+      .catch(() => {
+        if (myGen === biMatchGen) {
+          matchText.textContent = `🔗 对照匹配暂不可用`;
+          jumpBtn.style.display = "none";
+        }
+        return null;
+      });
+  }
+
+  function showSelectionDock(sel) {
+    currentSelection = sel;
+    const dock = $("actionDock");
+    $("hlEditor").classList.remove("show");
+    $("bottomPrevBtn").classList.add("hidden-by-dock");
+    $("bottomNextBtn").classList.add("hidden-by-dock");
+    const isBiText = Boolean(bilingualMode && sel.kind === "text" && sel.side);
+    $("biSyncHlWrap").style.display = isBiText ? "inline-flex" : "none";
+    if (!isBiText) {
+      $("dockBiMatch").classList.remove("show");
+    }
+    if (sel.kind === "crop") {
+      $("dockThumb").src = sel.previewUri;
+      $("dockThumb").style.display = "block";
+      const sideTag = sel.side ? (sel.side === "en" ? "EN " : "中 ") : "";
+      $("dockText").textContent = sel.text
+        ? `[公式/图表 ${sideTag}P${sel.pageNum}] ${sel.text}`
+        : `[已截取 ${sideTag}第 ${sel.pageNum} 页公式/图表区域，可直接点击“立即解析”]`;
+      $("dockHighlightBtn").style.display = "none";
+    } else {
+      $("dockThumb").style.display = "none";
+      const sideTag = sel.side ? (sel.side === "en" ? "EN " : "中 ") : "";
+      $("dockText").textContent = `[${sideTag}P${sel.pageNum}] 「${sel.text}」`;
+      $("dockHighlightBtn").style.display = "inline-flex";
+      if (isBiText) {
+        requestBilingualMatch(sel);
+      }
+    }
+    dock.classList.add("show");
+  }
+
+  function clearSelection() {
+    currentSelection = null;
+    biMatchGen++;
+    biMatchPromise = null;
+    $("actionDock").classList.remove("show");
+    $("dockBiMatch").classList.remove("show");
+    $("hlEditor").classList.remove("show");
+    $("bottomPrevBtn").classList.remove("hidden-by-dock");
+    $("bottomNextBtn").classList.remove("hidden-by-dock");
+    try { window.getSelection().removeAllRanges(); } catch (_) {}
+  }
+
+  function onTextLayerMouseUp(stage, pageNum, side = null) {
+    if (mode !== "select") return;
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) return;
+      const text = sel.toString().replace(/\s+/g, " ").trim();
+      if (!text) return;
+      const stageRect = stage.getBoundingClientRect();
+      const range = sel.getRangeAt(0);
+      const clientRects = Array.from(range.getClientRects());
+      const normRects = [];
+      for (const r of clientRects) {
+        if (r.width < 2 || r.height < 2) continue;
+        if (r.bottom < stageRect.top || r.top > stageRect.bottom) continue;
+        const x0 = Math.max(0, Math.min(1, (r.left - stageRect.left) / stageRect.width));
+        const y0 = Math.max(0, Math.min(1, (r.top - stageRect.top) / stageRect.height));
+        const x1 = Math.max(0, Math.min(1, (r.right - stageRect.left) / stageRect.width));
+        const y1 = Math.max(0, Math.min(1, (r.bottom - stageRect.top) / stageRect.height));
+        if (x1 - x0 > 0.004 && y1 - y0 > 0.004) {
+          normRects.push([Number(x0.toFixed(5)), Number(y0.toFixed(5)), Number(x1.toFixed(5)), Number(y1.toFixed(5))]);
+        }
+      }
+      if (side && bilingualMode) {
+        biActiveSide = side;
+        biState[side].pageNum = pageNum;
+      } else {
+        currentPageNum = pageNum;
+      }
+      updatePagerControls();
+      showSelectionDock({ kind: "text", pageNum, text, normRects, side });
+    }, 20);
+  }
+
+  function onCropMouseDown(ev, cropLayer, cropBox, pageNum, side = null) {
+    if (mode !== "crop") return;
+    const rect = cropLayer.getBoundingClientRect();
+    dragState = {
+      cropLayer,
+      cropBox,
+      pageNum,
+      side,
+      x: Math.max(0, Math.min(rect.width, ev.clientX - rect.left)),
+      y: Math.max(0, Math.min(rect.height, ev.clientY - rect.top)),
+      w: rect.width,
+      h: rect.height,
+    };
+    cropBox.style.left = dragState.x + "px";
+    cropBox.style.top = dragState.y + "px";
+    cropBox.style.width = "0px";
+    cropBox.style.height = "0px";
+    cropBox.style.display = "block";
+  }
+
+  window.addEventListener("mousemove", (ev) => {
+    if (!dragState) return;
+    const rect = dragState.cropLayer.getBoundingClientRect();
+    const cx = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+    const cy = Math.max(0, Math.min(rect.height, ev.clientY - rect.top));
+    dragState.cropBox.style.left = Math.min(dragState.x, cx) + "px";
+    dragState.cropBox.style.top = Math.min(dragState.y, cy) + "px";
+    dragState.cropBox.style.width = Math.abs(cx - dragState.x) + "px";
+    dragState.cropBox.style.height = Math.abs(cy - dragState.y) + "px";
+  });
+
+  window.addEventListener("mouseup", async (ev) => {
+    if (!dragState) return;
+    const st = dragState;
+    dragState = null;
+    const rect = st.cropLayer.getBoundingClientRect();
+    const cx = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+    const cy = Math.max(0, Math.min(rect.height, ev.clientY - rect.top));
+    const x0 = Math.min(st.x, cx) / st.w;
+    const y0 = Math.min(st.y, cy) / st.h;
+    const x1 = Math.max(st.x, cx) / st.w;
+    const y1 = Math.max(st.y, cy) / st.h;
+    st.cropBox.style.display = "none";
+    const targetDoc = st.side && bilingualMode ? biState[st.side].doc : currentDoc;
+    if (x1 - x0 < 0.02 || y1 - y0 < 0.015 || !targetDoc) return;
+    try {
+      showToast("正在高清截取框选区域...");
+      const res = await callServerTool("paper_app_crop_region", {
+        doc_id: targetDoc.doc_id,
+        page_num: st.pageNum,
+        norm_rect: [x0, y0, x1, y1],
+      });
+      if (st.side && bilingualMode) {
+        biActiveSide = st.side;
+        biState[st.side].pageNum = st.pageNum;
+      } else {
+        currentPageNum = st.pageNum;
+      }
+      updatePagerControls();
+      showSelectionDock({
+        kind: "crop",
+        pageNum: st.pageNum,
+        side: st.side,
+        text: res.extracted_text || "",
+        cropPath: res.crop_path,
+        previewUri: res.preview_data_uri,
+      });
+    } catch (err) {
+      showToast("截取失败：" + err.message, 3000);
+    }
+  });
+
+  // ---- Direct PDF Import (chunked base64 upload) ----
+  function uint8ToBase64(bytes) {
+    let bin = "";
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  $("importBtn").onclick = () => $("importFileInput").click();
+  $("importFileInput").onchange = async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      showToast("请选择 .pdf 格式的论文文件", 2800);
+      return;
+    }
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const chunkSize = 360 * 1024; // ~480 KB base64 per chunk, well below 1 MiB MCP limit
+      const totalChunks = Math.max(1, Math.ceil(buf.length / chunkSize));
+      const uploadId = "up_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+      let lastRes = null;
+      for (let i = 0; i < totalChunks; i++) {
+        showToast(`正在导入 ${file.name} (${i + 1}/${totalChunks})...`, 4000);
+        const slice = buf.subarray(i * chunkSize, Math.min(buf.length, (i + 1) * chunkSize));
+        lastRes = await callServerTool("paper_app_import_pdf_chunk", {
+          upload_id: uploadId,
+          filename: file.name,
+          chunk_b64: uint8ToBase64(slice),
+          chunk_index: i,
+          total_chunks: totalChunks,
+        });
+      }
+      if (lastRes && lastRes.done) {
+        showToast(`已导入《${lastRes.name}》到 导入文献/！`, 2600);
+        await refreshLibraryAndReload(lastRes.doc_id, 1);
+      }
+    } catch (err) {
+      showToast("导入失败：" + err.message, 3600);
+    }
+  };
+
+  // ---- Action Dock Buttons ----
+  async function getResolvedBiMatch() {
+    if (!currentSelection || !bilingualMode || currentSelection.kind !== "text") return null;
+    if (currentSelection.biMatch) return currentSelection.biMatch;
+    if (biMatchPromise) {
+      try {
+        return await Promise.race([
+          biMatchPromise,
+          new Promise((resolve) => setTimeout(() => resolve(null), 1600)),
+        ]);
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  $("dockExplainBtn").onclick = async () => {
+    if (!currentSelection || !currentDoc) return;
+    const pno = currentSelection.pageNum || currentPageNum;
+    const selDoc = (currentSelection.side && bilingualMode && biState[currentSelection.side].doc) || currentDoc;
+    if (currentSelection.kind === "crop") {
+      const extra = currentSelection.text ? `\n框选区内识别到的文字参考：\n${currentSelection.text}` : "";
+      sendChatMessage(
+        `请先用 read_file 查看我从《${selDoc.name}》第 ${pno} 页刚框选截取的公式/图表（文件：${currentSelection.cropPath}），` +
+        `用通俗且严谨的研究生视角帮我讲清里面每个符号、模块含义和它在全文里的作用。${extra}`
+      );
+      return;
+    }
+    if (bilingualMode && currentSelection.side) {
+      const match = await getResolvedBiMatch();
+      const isZh = currentSelection.side === "zh";
+      const srcLabel = isZh ? "中文划选段落" : "英文原文划选段落";
+      const tgtLabel = isZh ? "自动匹配的对应英文原文" : "自动匹配的对应中文译文";
+      if (match && match.matched && match.text) {
+        sendChatMessage(
+          `我在中英对照阅读《${selDoc.name}》（第 ${pno} 页）与《${match.target_name || "对照版本"}》（第 ${match.page_num} 页）时划选了下面这段内容，` +
+          `请结合中英文对照上下文，用通俗严谨的话帮我解析它的含义、背后的技术细节以及有没有局限性：\n\n` +
+          `**${srcLabel}（P${pno}）：**\n> ${currentSelection.text}\n\n` +
+          `**${tgtLabel}（P${match.page_num}）：**\n> ${match.text}`
+        );
+        return;
+      }
+    }
+    sendChatMessage(
+      `我在阅读《${selDoc.name}》第 ${pno} 页时划选了下面这段内容，请结合上下文用通俗严谨的话帮我解析它的含义、背后的技术细节以及有没有局限性：\n\n> ${currentSelection.text}`
+    );
+  };
+
+  $("dockContextBtn").onclick = async () => {
+    if (!currentSelection || !currentDoc) return;
+    const pno = currentSelection.pageNum || currentPageNum;
+    const selDoc = (currentSelection.side && bilingualMode && biState[currentSelection.side].doc) || currentDoc;
+    const label = `《${selDoc.title.slice(0, 18)}》P${pno} ${currentSelection.kind === "crop" ? "框选图" : (bilingualMode ? "中英选区" : "选区")}`;
+    let body = "";
+    if (currentSelection.kind === "crop") {
+      body = `来源论文：${selDoc.name}（第 ${pno} 页）\n框选高清截图路径（可用 read_file 查看）：${currentSelection.cropPath}\n框选文本：${currentSelection.text || "(图表/公式)"}`;
+    } else if (bilingualMode && currentSelection.side) {
+      const match = await getResolvedBiMatch();
+      const isZh = currentSelection.side === "zh";
+      body = `来源论文：${selDoc.name}（第 ${pno} 页，路径：${selDoc.path}）\n${isZh ? "中文划选" : "英文划选"}：\n${currentSelection.text}`;
+      if (match && match.matched && match.text) {
+        body += `\n\n对应${isZh ? "英文原文" : "中文译文"}（${match.target_name || ""} 第 ${match.page_num} 页）：\n${match.text}`;
+      }
+    } else {
+      body = `来源论文：${selDoc.name}（第 ${pno} 页，路径：${selDoc.path}）\n划选原文：\n${currentSelection.text}`;
+    }
+    attachModelContext(label, body);
+  };
+
+  $("dockHighlightBtn").onclick = () => {
+    $("hlEditor").classList.toggle("show");
+    if ($("hlEditor").classList.contains("show")) $("hlNoteInput").focus();
+  };
+
+  $("dockCopyBtn").onclick = async () => {
+    if (!currentSelection) return;
+    const content = currentSelection.kind === "crop"
+      ? (currentSelection.text || currentSelection.cropPath)
+      : currentSelection.text;
+    try {
+      await navigator.clipboard.writeText(content);
+      showToast("已复制到剪贴板");
+    } catch (_) {
+      showToast("复制失败");
+    }
+  };
+
+  $("dockClearBtn").onclick = clearSelection;
+  $("hlCancelBtn").onclick = () => $("hlEditor").classList.remove("show");
+
+  $("colorPicks").querySelectorAll(".swatch").forEach((sw) => {
+    sw.onclick = () => {
+      selectedColor = sw.dataset.color || "yellow";
+      $("colorPicks").querySelectorAll(".swatch").forEach((x) => x.classList.toggle("active", x === sw));
+    };
+  });
+
+  $("hlSaveBtn").onclick = async () => {
+    if (!currentSelection || !currentDoc) return;
+    const pno = currentSelection.pageNum || currentPageNum;
+    const note = ($("hlNoteInput").value || "").trim();
+    const selSide = currentSelection.side;
+    const syncBoth = Boolean(bilingualMode && selSide && $("biSyncHlCheck") && $("biSyncHlCheck").checked);
+    try {
+      if (bilingualMode && selSide) {
+        const srcDoc = biState[selSide].doc;
+        const tgtSide = selSide === "en" ? "zh" : "en";
+        const tgtDoc = biState[tgtSide].doc;
+        if (syncBoth && srcDoc && tgtDoc) {
+          const match = await getResolvedBiMatch();
+          const res = await callServerTool("paper_app_add_bilingual_highlight", {
+            source_doc_id: srcDoc.doc_id,
+            source_page_num: pno,
+            source_norm_rects: currentSelection.normRects || [],
+            source_quote_text: currentSelection.text || "",
+            target_doc_id: tgtDoc.doc_id,
+            target_page_num: match && match.matched ? match.page_num : undefined,
+            target_norm_rects: match && match.matched ? match.norm_rects : undefined,
+            target_quote_text: match && match.matched ? match.text : "",
+            note,
+            color: selectedColor,
+          });
+          $("hlNoteInput").value = "";
+          clearSelection();
+          const synced = Boolean(res && res.target && res.target.synced);
+          const tgtPno = synced ? res.target.page_num : (match && match.page_num);
+          showToast(
+            synced
+              ? `已同步高亮批注到中英文两侧（${selSide === "en" ? "EN" : "中"} P${pno} + ${tgtSide === "en" ? "EN" : "中"} P${tgtPno}）！`
+              : "已写入当前侧高亮（对照侧暂未精确定位）",
+            3000
+          );
+          if ((res.source && res.source.cloned_to_annotated) || (res.target && res.target.cloned_to_annotated)) {
+            await syncLibraryAfterClone();
+          }
+          await ensureBiPageLoaded(selSide, pno, true);
+          if (synced && tgtPno) {
+            await ensureBiPageLoaded(tgtSide, tgtPno, true);
+          }
+          return;
+        }
+        // Single-side highlight while in bilingual mode
+        const res = await callServerTool("paper_app_add_highlight", {
+          doc_id: srcDoc.doc_id,
+          page_num: pno,
+          norm_rects: currentSelection.normRects || [],
+          quote_text: currentSelection.text || "",
+          note,
+          color: selectedColor,
+        });
+        $("hlNoteInput").value = "";
+        clearSelection();
+        showToast("高亮与批注已写入原生 PDF！");
+        if (res.cloned_to_annotated) await syncLibraryAfterClone();
+        await ensureBiPageLoaded(selSide, pno, true);
+        return;
+      }
+
+      const res = await callServerTool("paper_app_add_highlight", {
+        doc_id: currentDoc.doc_id,
+        page_num: pno,
+        norm_rects: currentSelection.normRects || [],
+        quote_text: currentSelection.text || "",
+        note,
+        color: selectedColor,
+      });
+      $("hlNoteInput").value = "";
+      clearSelection();
+      showToast(res.cloned_to_annotated ? "已安全另存至 已阅标注/ 并写入高亮！" : "高亮与批注已写入原生 PDF！");
+      if (res.cloned_to_annotated) {
+        await refreshLibraryAndReload(res.new_doc_id, pno);
+      } else {
+        await ensurePageLoaded(pno, true);
+      }
+    } catch (err) {
+      showToast("高亮写入失败：" + err.message, 3200);
+    }
+  };
+
+  // ---- Topbar & Corner Controls ----
+  $("docSelect").onchange = () => {
+    const id = $("docSelect").value;
+    if (!id) return;
+    if (currentDoc && currentDoc.doc_id !== id) {
+      scheduleSaveState(true);
+    }
+    openDocument(id, null);
+  };
+
+  $("siblingBtn").onclick = () => {
+    const tid = $("siblingBtn").dataset.targetDocId;
+    if (!tid) return;
+    const curPos = computeCurrentPosition();
+    scheduleSaveState(true);
+    openDocument(tid, Math.min(currentPageNum, 8), { pageOffsetRatio: curPos.page_offset_ratio });
+  };
+
+  $("bilingualBtn").onclick = () => {
+    if (bilingualMode) {
+      exitBilingualMode();
+    } else {
+      enterBilingualMode();
+    }
+  };
+
+  $("biSyncScrollBtn").onclick = () => {
+    biSyncScroll = !biSyncScroll;
+    updateSiblingBtn();
+    showToast(biSyncScroll ? "已开启中英文双栏联动滚动" : "已关闭联动滚动（左右可独立自由滚动）", 1800);
+  };
+
+  $("refreshBtn").onclick = () => {
+    const curPos = computeCurrentPosition();
+    refreshLibraryAndReload(currentDoc ? currentDoc.doc_id : "", currentPageNum, curPos.page_offset_ratio);
+  };
+  $("modeSelectBtn").onclick = () => setMode("select");
+  $("modeCropBtn").onclick = () => setMode("crop");
+  $("layoutScrollBtn").onclick = () => setLayoutMode("scroll");
+  $("layoutSingleBtn").onclick = () => setLayoutMode("single");
+  $("wheelFlipBtn").onclick = () => {
+    wheelAutoFlip = !wheelAutoFlip;
+    updateWheelFlipBtn();
+    showToast(wheelAutoFlip ? "已开启单页滚轮触底自动翻页" : "已关闭单页滚轮翻页（防止误触）", 1800);
+  };
+  $("libraryTabBtn").onclick = () => setDrawer("library");
+  $("guideTabBtn").onclick = () => setDrawer("guide");
+  $("annotsTabBtn").onclick = () => setDrawer("annots");
+  $("drawerCloseBtn").onclick = () => {
+    activeDrawer = "none";
+    updateDrawerButtons();
+    setTimeout(applyZoom, 30);
+    scheduleSaveState();
+  };
+
+  const getActivePageNum = () => (bilingualMode ? biState[biActiveSide].pageNum : currentPageNum);
+  $("prevBtn").onclick = () => goToPage(getActivePageNum() - 1);
+  $("nextBtn").onclick = () => goToPage(getActivePageNum() + 1);
+  $("bottomPrevBtn").onclick = () => goToPage(getActivePageNum() - 1);
+  $("bottomNextBtn").onclick = () => goToPage(getActivePageNum() + 1);
+
+  $("pageInput").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && (currentDocMeta || bilingualMode)) {
+      goToPage(parseInt($("pageInput").value, 10) || 1);
+    }
+  });
+  $("zoomOutBtn").onclick = () => { zoomPct = Math.max(70, zoomPct - 15); applyZoom(); scheduleSaveState(); };
+  $("zoomInBtn").onclick = () => { zoomPct = Math.min(200, zoomPct + 15); applyZoom(); scheduleSaveState(); };
+  $("popCloseBtn").onclick = hideAnnotPopover;
+  document.addEventListener("click", (ev) => {
+    if (!$("annotPopover").contains(ev.target)) hideAnnotPopover();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      scheduleSaveState(true);
+    }
+  });
+  window.addEventListener("resize", () => applyZoom());
+  window.addEventListener("keydown", (ev) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes((document.activeElement || {}).tagName)) return;
+    if (ev.key === "ArrowLeft" && !$("prevBtn").disabled) goToPage(getActivePageNum() - 1);
+    if (ev.key === "ArrowRight" && !$("nextBtn").disabled) goToPage(getActivePageNum() + 1);
+  });
+
+  async function refreshLibraryAndReload(preferDocId, preferPage, preferOffset = 0) {
+    try {
+      const res = await callServerTool("paper_app_list", {});
+      if (res && Array.isArray(res.items)) {
+        libraryItems = res.items;
+        hasCustomOrder = Boolean(res.has_custom_order);
+        if (res.doc_positions) docPositions = res.doc_positions;
+        if (res.last_opened !== undefined) lastOpenedState = res.last_opened;
+        populateSelect();
+      }
+      const nextId = preferDocId || (currentDoc ? currentDoc.doc_id : (libraryItems[0] && libraryItems[0].doc_id));
+      if (nextId) {
+        currentDoc = null; // force doc meta & guide refresh
+        await openDocument(nextId, preferPage || null, { pageOffsetRatio: preferOffset });
+      }
+    } catch (err) {
+      showToast("刷新失败：" + err.message, 3000);
+    }
+  }
+
+  async function applyOpenPayload(payload) {
+    if (!payload) return;
+    hasAppliedOpenPayload = true;
+    if (Array.isArray(payload.items)) {
+      libraryItems = payload.items;
+      hasCustomOrder = Boolean(payload.has_custom_order);
+      if (payload.doc_positions) docPositions = payload.doc_positions;
+      if (payload.last_opened !== undefined) lastOpenedState = payload.last_opened;
+      populateSelect();
+    }
+    if (payload.initial_guide !== undefined) {
+      currentGuide = payload.initial_guide;
+      updateGuideBadge();
+    }
+    if (payload.initial_tab) {
+      if (payload.initial_tab === "none" || window.innerWidth < 660) {
+        activeDrawer = payload.initial_tab === "library" ? "library" : "none";
+      } else {
+        activeDrawer = payload.initial_tab;
+      }
+      updateDrawerButtons();
+    }
+    const targetId = payload.initial_doc_id || (libraryItems[0] && libraryItems[0].doc_id);
+    const targetPage = payload.initial_page || 1;
+    const targetOffset = Number(payload.initial_page_offset_ratio || 0);
+    if (targetId) {
+      // Avoid redundant reload if init() already opened this exact doc & position
+      const alreadySame =
+        currentDoc &&
+        currentDoc.doc_id === targetId &&
+        currentPageNum === targetPage &&
+        Math.abs((computeCurrentPosition().page_offset_ratio || 0) - targetOffset) < 0.03;
+      if (!alreadySame) {
+        await openDocument(targetId, targetPage, {
+          pageOffsetRatio: targetOffset,
+          layoutMode: payload.initial_layout_mode,
+          zoomPct: payload.initial_zoom_pct,
+          bilingualMode: Boolean(payload.initial_bilingual_mode),
+          showResumeToast: Boolean(payload.restored_from_history),
+          skipSave: Boolean(payload.restored_from_history),
+        });
+      }
+    }
+  }
+
+  async function init() {
+    try {
+      const initRes = await sendReq("ui/initialize", {
+        protocolVersion: "2026-01-26",
+        appInfo: { name: "paper-companion", version: "1.2.0" },
+        appCapabilities: {},
+      });
+      if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
+      if (initRes && initRes.hostCapabilities) hostCapabilities = initRes.hostCapabilities;
+      hasMessageCap = Boolean(hostCapabilities && hostCapabilities.message);
+      hasContextCap = Boolean(hostCapabilities && hostCapabilities.updateModelContext);
+      updateSurfaceBadge();
+      if (!window.__PAPER_MOCK_BRIDGE__) {
+        postToParent({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+      }
+      const listRes = await callServerTool("paper_app_list", {});
+      if (hasAppliedOpenPayload) return;
+      if (listRes && Array.isArray(listRes.items)) {
+        libraryItems = listRes.items;
+        hasCustomOrder = Boolean(listRes.has_custom_order);
+        docPositions = listRes.doc_positions || {};
+        lastOpenedState = listRes.last_opened || null;
+        populateSelect();
+
+        const validLast =
+          lastOpenedState &&
+          lastOpenedState.doc_id &&
+          libraryItems.find((x) => x.doc_id === lastOpenedState.doc_id);
+
+        if (validLast && lastOpenedState.drawer_tab && window.innerWidth >= 660) {
+          activeDrawer = lastOpenedState.drawer_tab;
+        } else if (window.innerWidth >= 660) {
+          activeDrawer = "guide";
+        } else {
+          activeDrawer = "none";
+        }
+        updateDrawerButtons();
+
+        if (validLast) {
+          await openDocument(validLast.doc_id, lastOpenedState.page_num || 1, {
+            pageOffsetRatio: Number(lastOpenedState.page_offset_ratio || 0),
+            layoutMode: lastOpenedState.layout_mode,
+            zoomPct: lastOpenedState.zoom_pct,
+            bilingualMode: Boolean(lastOpenedState.bilingual_mode),
+            showResumeToast: true,
+            skipSave: true,
+          });
+        } else if (libraryItems.length) {
+          await openDocument(libraryItems[0].doc_id, 1);
+        } else {
+          $("loadingBanner").textContent = "当前文献库中未找到 PDF，点击顶部「导入PDF」即可添加";
+        }
+      }
+    } catch (err) {
+      $("loadingBanner").textContent = "初始化失败：" + err.message;
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

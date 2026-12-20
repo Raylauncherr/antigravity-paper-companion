@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#fb923c"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="104" height="104" rx="24" fill="url(#bgGrad)"/>
+  <!-- Open book / PDF sheet -->
+  <rect x="28" y="28" width="56" height="72" rx="8" fill="#ffffff" fill-opacity="0.96"/>
+  <rect x="36" y="40" width="38" height="5" rx="2.5" fill="#334155"/>
+  <rect x="36" y="51" width="40" height="6" rx="2.5" fill="#fde047"/>
+  <rect x="36" y="63" width="32" height="5" rx="2.5" fill="#64748b"/>
+  <rect x="36" y="74" width="36" height="5" rx="2.5" fill="#94a3b8"/>
+  <rect x="36" y="85" width="24" height="5" rx="2.5" fill="#94a3b8"/>
+  <!-- AI Sparkle badge -->
+  <circle cx="92" cy="84" r="20" fill="#0f172a" stroke="#ffffff" stroke-width="3"/>
+  <path d="M92 71 L95.2 80.8 L105 84 L95.2 87.2 L92 97 L88.8 87.2 L79 84 L88.8 80.8 Z" fill="url(#accentGrad)"/>
+</svg>

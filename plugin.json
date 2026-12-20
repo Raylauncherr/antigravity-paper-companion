@@ -1,0 +1,12 @@
+{
+  "name": "paper-companion",
+  "displayName": "论文伴读台",
+  "version": "1.0.0",
+  "description": "面向 Antigravity 的本地 PDF 论文伴读 MCP App 插件：支持双语对照阅读、划词/框选公式图表即时 AI 解析、四重点结构化导读卡片与原生 PDF 批注回写。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "在侧边栏打开论文伴读台并查看我的本地论文",
+    "列出本地文献库中已有的论文及导读状态",
+    "为当前正在看的论文生成四重点导读并保存到论文伴读台"
+  ]
+}
