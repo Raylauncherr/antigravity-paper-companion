@@ -2,12 +2,12 @@
 
 <img src="assets/logo.svg" alt="Paper Companion Logo" width="96" height="96" />
 
-# 论文伴读台 · Paper Companion
+# Antigravity Paper Companion · 反重力 Gemini 论文伴读台
 
-**把科研论文精读工作台直接搬进 Antigravity（反重力）侧边栏**  
+**专为 Google Antigravity（反重力）× Gemini 打造的本地 PDF 论文精读插件**  
 *100% 本地运行 · 划词/框选直连 Gemini · 中英双语同步比对 · 一键生成导读与原生 PDF 批注*
 
-[![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App%20Plugin-3b82f6?style=flat-square&logo=google&logoColor=white)](https://github.com/Raylauncherr/paper-companion)
+[![Antigravity MCP App](https://img.shields.io/badge/Antigravity-Gemini%20MCP%20Plugin-3b82f6?style=flat-square&logo=google&logoColor=white)](https://github.com/Raylauncherr/antigravity-paper-companion)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-22c55e?style=flat-square&logo=python&logoColor=white)](#环境要求)
 [![100% Local](https://img.shields.io/badge/Privacy-100%25%20Local%20Offline-0f172a?style=flat-square)](#隐私与安全设计)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
@@ -96,8 +96,8 @@ examples/SpatialMem_Demo/
 1. 从 GitHub 拉取仓库：
 
 ```powershell
-git clone https://github.com/Raylauncherr/paper-companion.git
-cd paper-companion
+git clone https://github.com/Raylauncherr/antigravity-paper-companion.git
+cd antigravity-paper-companion
 ```
 
 2. 双击运行 **`install.bat`**，或在 PowerShell 中执行：
@@ -115,8 +115,8 @@ cd paper-companion
 ### macOS / Linux（一键安装）
 
 ```bash
-git clone https://github.com/Raylauncherr/paper-companion.git
-cd paper-companion
+git clone https://github.com/Raylauncherr/antigravity-paper-companion.git
+cd antigravity-paper-companion
 chmod +x install.sh uninstall.sh
 ./install.sh
 ```
