@@ -20,6 +20,8 @@ import pymupdf
 from .library import ANNOTATED_SUBDIR_NAME, CROPS_DIR, DEFAULT_LIBRARY_ROOT, ensure_data_dirs
 
 DEFAULT_ANNOT_AUTHOR = os.environ.get("PAPER_COMPANION_AUTHOR", "Reader").strip() or "Reader"
+CROP_MAX_AGE_SECONDS = 7 * 86400
+CROP_MAX_FILES = 100
 
 _DOC_LOCKS_GUARD = threading.Lock()
 _DOC_LOCKS: dict[str, threading.Lock] = {}
@@ -201,6 +203,34 @@ def render_page(pdf_path: str | Path, page_num: int = 1, dpi: int = 140) -> dict
     }
 
 
+def _cleanup_crop_cache(
+    out_dir: Path,
+    *,
+    max_age_seconds: int = CROP_MAX_AGE_SECONDS,
+    max_files: int = CROP_MAX_FILES,
+) -> None:
+    """Remove expired (>7 days) or excess (>100 newest) PNG crops to bound disk usage."""
+    if not out_dir.is_dir():
+        return
+    now = time.time()
+    entries: list[tuple[float, Path]] = []
+    for p in out_dir.glob("*.png"):
+        if not p.is_file():
+            continue
+        try:
+            mtime = p.stat().st_mtime
+        except OSError:
+            continue
+        if max_age_seconds >= 0 and (now - mtime) > max_age_seconds:
+            p.unlink(missing_ok=True)
+            continue
+        entries.append((mtime, p))
+    if max_files >= 0 and len(entries) > max_files:
+        entries.sort(key=lambda item: item[0], reverse=True)
+        for _, old_path in entries[max_files:]:
+            old_path.unlink(missing_ok=True)
+
+
 def crop_region(
     pdf_path: str | Path,
     page_num: int,
@@ -212,6 +242,7 @@ def crop_region(
     ensure_data_dirs()
     out_dir = crops_dir or CROPS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
+    _cleanup_crop_cache(out_dir)
     path = Path(pdf_path)
     if not path.is_file():
         raise FileNotFoundError(f"PDF 文件不存在：{path}")
@@ -231,6 +262,7 @@ def crop_region(
         safe_stem = re.sub(r"[^0-9a-zA-Z\u4e00-\u9fff_-]+", "_", path.stem)[:40] or "crop"
         crop_file = out_dir / f"{safe_stem}_p{idx+1}_{ts}.png"
         pix.save(str(crop_file))
+        _cleanup_crop_cache(out_dir)
         extracted_text = page.get_textbox(clip).strip()
 
         # Also create compact preview thumbnail for side-pane popup

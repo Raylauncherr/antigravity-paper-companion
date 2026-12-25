@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import gc
 import hashlib
 import json
 import os
@@ -31,6 +32,11 @@ MAX_IMPORT_CHUNKS = 2000
 MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200 MiB
 UPLOAD_TTL_SECONDS = 1800  # 30 minutes
 _SAFE_KEY_RE = re.compile(r"^[0-9a-zA-Z\u4e00-\u9fff_-]{1,128}$")
+_WINDOWS_RESERVED_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{i}" for i in range(1, 10)}
+    | {f"LPT{i}" for i in range(1, 10)}
+)
 _STATE_LOCK = threading.Lock()
 _UPLOAD_LOCK = threading.Lock()
 _UPLOAD_SESSIONS: dict[str, dict[str, Any]] = {}
@@ -512,6 +518,8 @@ def import_pdf_chunk(
         stem = safe_name
     if not stem or stem in (".", ".."):
         stem = "imported"
+    if stem.split(".", 1)[0].upper() in _WINDOWS_RESERVED_NAMES:
+        stem = f"paper_{stem}"
     safe_name = f"{stem[:140]}.pdf"
 
     if chunk_index < 0 or total_chunks < 1 or total_chunks > MAX_IMPORT_CHUNKS or chunk_index >= total_chunks:
@@ -573,20 +581,26 @@ def import_pdf_chunk(
 
         _UPLOAD_SESSIONS.pop(session_key, None)
 
-        # Validate PDF header and structure before committing into library
+        # Validate PDF header and structure from disk (avoids loading up to 200 MiB into RAM)
         with tmp_file.open("rb") as f:
             head = f.read(5)
         if head != b"%PDF-":
             tmp_file.unlink(missing_ok=True)
             raise ValueError("上传文件不是有效的 PDF 格式")
+        validation_err: ValueError | None = None
         try:
-            pdf_bytes = tmp_file.read_bytes()
-            with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
+            with pymupdf.open(filename=str(tmp_file), filetype="pdf") as doc:
                 if len(doc) < 1:
-                    raise ValueError("PDF 文件不包含有效页面")
+                    validation_err = ValueError("PDF 文件不包含有效页面")
         except Exception as exc:
-            tmp_file.unlink(missing_ok=True)
-            raise ValueError(f"PDF 文件结构损坏或无法解析：{exc}") from exc
+            validation_err = ValueError(f"PDF 文件结构损坏或无法解析：{exc}")
+        if validation_err is not None:
+            gc.collect()
+            try:
+                tmp_file.unlink(missing_ok=True)
+            except PermissionError:
+                pass
+            raise validation_err
 
         dest_dir_raw = lib_root / IMPORT_SUBDIR_NAME
         dest_dir_raw.mkdir(parents=True, exist_ok=True)

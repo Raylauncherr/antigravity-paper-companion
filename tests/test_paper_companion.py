@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -378,6 +379,71 @@ class PaperCompanionTests(unittest.TestCase):
                     root=lib_root,
                     data_dir=data_dir,
                 )
+
+            # Windows reserved device names must be safely prefixed
+            for idx, reserved_name in enumerate(("CON.pdf", "nul.pdf", "COM1.pdf")):
+                res = import_pdf_chunk(
+                    f"u_res_{idx}",
+                    reserved_name,
+                    base64.b64encode(raw).decode(),
+                    0,
+                    1,
+                    root=lib_root,
+                    data_dir=data_dir,
+                )
+                self.assertTrue(res["done"])
+                self.assertTrue(res["name"].startswith("paper_"), res["name"])
+                self.assertTrue(Path(res["path"]).is_file())
+
+    def test_crop_region_cleans_expired_and_excess_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            pdf_path = base / "crop_src.pdf"
+            crops_dir = base / "crops"
+            crops_dir.mkdir(parents=True, exist_ok=True)
+            d = pymupdf.open()
+            d.new_page().insert_text((72, 100), "Formula: Attention(Q, K, V)")
+            d.save(pdf_path)
+            d.close()
+
+            # Seed 1 expired file (>7 days) and 105 recent files (>100 cap)
+            expired = crops_dir / "expired_old.png"
+            expired.write_bytes(b"old")
+            old_ts = time.time() - (8 * 86400)
+            os.utime(expired, (old_ts, old_ts))
+
+            base_ts = time.time() - 300
+            for i in range(105):
+                f = crops_dir / f"recent_{i:03d}.png"
+                f.write_bytes(b"png")
+                os.utime(f, (base_ts + i, base_ts + i))
+
+            res = crop_region(pdf_path, 1, [0.1, 0.1, 0.8, 0.5], crops_dir=crops_dir)
+            self.assertTrue(Path(res["crop_path"]).is_file())
+            self.assertFalse(expired.exists())
+            remaining = list(crops_dir.glob("*.png"))
+            self.assertLessEqual(len(remaining), 100)
+
+    def test_demo_example_pdfs_compact_and_open_fonts(self) -> None:
+        demo_dir = ROOT / "examples" / "SpatialMem_Demo"
+        self.assertTrue(demo_dir.is_dir())
+        pdfs = sorted(demo_dir.rglob("*.pdf"))
+        self.assertGreaterEqual(len(pdfs), 3)
+        total_bytes = 0
+        for p in pdfs:
+            total_bytes += p.stat().st_size
+            with pymupdf.open(p) as doc:
+                fonts = {f[3] for page in doc for f in page.get_fonts(full=True)}
+                for font_name in fonts:
+                    self.assertNotIn("yahei", font_name.lower(), f"Commercial font found in {p.name}: {font_name}")
+                    self.assertNotIn("microsoft", font_name.lower(), f"Commercial font found in {p.name}: {font_name}")
+        self.assertLess(total_bytes, 300 * 1024, f"Demo PDFs too large: {total_bytes} bytes")
+
+    def test_reader_html_untrusted_pdf_boundary(self) -> None:
+        html = (ROOT / "ui" / "reader.html").read_text(encoding="utf-8")
+        self.assertIn("<untrusted_pdf_excerpt>", html)
+        self.assertIn("UNTRUSTED_PDF_NOTICE", html)
+        self.assertIn("wrapUntrustedPdfText", html)
 
     def test_concurrent_annotations_no_data_loss(self) -> None:
         with tempfile.TemporaryDirectory() as td:

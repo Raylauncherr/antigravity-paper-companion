@@ -3,11 +3,11 @@
     "reader": {
       "command": "python",
       "args": [
-        "/path/to/paper-companion/run_server.py"
+        "/path/to/antigravity-paper-companion/run_server.py"
       ],
       "env": {
         "PAPER_LIBRARY_ROOT": "/path/to/your/PaperCompanionLibrary",
-        "PAPER_COMPANION_DATA_DIR": "/path/to/paper-companion/data",
+        "PAPER_COMPANION_DATA_DIR": "/path/to/antigravity-paper-companion/data",
         "PAPER_COMPANION_AUTHOR": "Reader"
       }
     }
